@@ -1,3 +1,4 @@
+import type { ResolvedScope } from '../core/scope/rule'
 import type { ITranslateOptions } from '../core/translator'
 import { downloadManager } from '../core/downloads'
 import { ChromeTranslator } from '../core/provider/chrome'
@@ -13,13 +14,13 @@ const cache = new LFUCache()
 
 let rendererInstance: Renderer | null = null
 
-export async function useTranslate(options: Partial<ITranslateOptions> = {}): Promise<{ instance: Renderer, isTranslating: () => boolean, isBusy: () => boolean, start: () => void, stop: () => void }> {
+export async function useTranslate(options: Partial<ITranslateOptions> = {}): Promise<{ instance: Renderer, isTranslating: () => boolean, isBusy: () => boolean, start: (scope?: ResolvedScope) => void, stop: () => void }> {
   if (rendererInstance) {
     return {
       instance: rendererInstance,
       isTranslating: () => !!rendererInstance?.isRunning,
       isBusy: () => !!rendererInstance?.isBusy,
-      start: () => rendererInstance?.start(),
+      start: (scope?: ResolvedScope) => rendererInstance?.start(scope),
       stop: () => rendererInstance?.stop?.(),
     }
   }
@@ -39,14 +40,14 @@ export async function useTranslate(options: Partial<ITranslateOptions> = {}): Pr
     to: options.to,
   })
 
-  const start = () => {
+  const start = (scope?: ResolvedScope) => {
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => {
-        rendererInstance?.start()
+        rendererInstance?.start(scope)
       })
     }
     else {
-      rendererInstance?.start()
+      rendererInstance?.start(scope)
     }
   }
 

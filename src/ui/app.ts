@@ -687,6 +687,7 @@ interface ConfirmRefs {
   title: HTMLHeadingElement
   message: HTMLParagraphElement
   cancelBtn: HTMLButtonElement
+  extraBtn: HTMLButtonElement
   okBtn: HTMLButtonElement
 }
 
@@ -694,17 +695,19 @@ function buildConfirmDialog(controller: AppController): ConfirmRefs {
   const title = h('h3', { style: 'margin:0;font-size:16px;font-weight:600;', id: 'ct-confirm-title' })
   const message = h('p', { style: 'margin:0 0 18px;font-size:13px;color:var(--ct-text-secondary);' })
   const cancelBtn = h('button', { type: 'button', class: 'ct-btn ct-btn-secondary' })
+  const extraBtn = h('button', { type: 'button', class: 'ct-btn ct-btn-secondary hidden' })
   const okBtn = h('button', { type: 'button', class: 'ct-btn ct-btn-primary', style: 'background:var(--ct-error-text);color:#ffffff;' })
   cancelBtn.addEventListener('click', () => controller.closeConfirm())
+  extraBtn.addEventListener('click', () => controller.confirmExtra())
   okBtn.addEventListener('click', () => controller.confirmOk())
-  const backdrop = h('div', { class: 'ct-backdrop ct-backdrop-high hidden', role: 'presentation' }, h('div', { 'class': 'ct-dialog ct-dialog-sm', 'role': 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ct-confirm-title' }, h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:8px;' }, h('span', { style: 'color:var(--ct-error-text);display:inline-flex;' }, icon('alert')), title), message, h('div', { style: 'display:flex;justify-content:flex-end;gap:8px;' }, cancelBtn, okBtn)),
+  const backdrop = h('div', { class: 'ct-backdrop ct-backdrop-high hidden', role: 'presentation' }, h('div', { 'class': 'ct-dialog ct-dialog-sm', 'role': 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ct-confirm-title' }, h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:8px;' }, h('span', { style: 'color:var(--ct-error-text);display:inline-flex;' }, icon('alert')), title), message, h('div', { style: 'display:flex;justify-content:flex-end;gap:8px;' }, cancelBtn, extraBtn, okBtn)),
   )
   backdrop.addEventListener('click', (e) => {
     if (e.target === backdrop) {
       controller.closeConfirm()
     }
   })
-  return { backdrop, title, message, cancelBtn, okBtn }
+  return { backdrop, title, message, cancelBtn, extraBtn, okBtn }
 }
 
 export class AppView {
@@ -1735,6 +1738,11 @@ export class AppView {
       refs.title.textContent = confirm.title
       refs.message.textContent = confirm.message
       refs.cancelBtn.textContent = confirm.cancelText
+      const hasExtra = !!confirm.extraText
+      setHidden(refs.extraBtn, !hasExtra)
+      if (hasExtra) {
+        refs.extraBtn.textContent = confirm.extraText!
+      }
       refs.okBtn.textContent = confirm.confirmText
       refs.okBtn.style.background = confirm.danger ? 'var(--ct-error-text)' : ''
       refs.okBtn.style.color = confirm.danger ? '#ffffff' : ''

@@ -1,5 +1,7 @@
 import type { DownloadTask } from '../core/downloads'
 import type { ChromeAvailability } from '../core/provider/chrome'
+import type { ResolvedScope, ScopeRule } from '../core/scope/rule'
+import type { ElementLocator } from '../core/scope/selector'
 import type { ITranslateOptions } from '../core/translator'
 import type { LFUCache } from '../utils/LFUCache'
 import type { LogEntry } from '../utils/logger'
@@ -10,6 +12,8 @@ import { downloadManager, requiredPackLanguages } from '../core/downloads'
 import { LANGUAGE_PACK_CODES } from '../core/languagePacks'
 import { ChromeTranslator } from '../core/provider/chrome'
 import { OpenAITranslator } from '../core/provider/openai'
+import { createEmptyScopeRule, createScopeEntry, mergeScopeEntries, normalizeScopeRule, removeScopeEntry, resolveScope } from '../core/scope/rule'
+import { deleteScopeRule, getCurrentScopeKey, loadScopeRule, saveScopeRule } from '../core/scope/store'
 import { normalizeLanguageTag } from '../core/translator'
 import { useTranslate } from '../hooks/useTranslate'
 import { useWatchUrlChange } from '../hooks/useWatchUrlChange'
@@ -41,7 +45,16 @@ export interface ConfirmState {
   confirmText: string
   cancelText: string
   danger: boolean
+  extraText?: string
   onConfirm?: () => void
+  onExtra?: () => void
+}
+
+export interface ScopeState {
+  key: string
+  rule: ScopeRule
+  resolved: ResolvedScope | null
+  wasTranslatedBeforeInspector: boolean
 }
 
 export interface SelectionState {
@@ -97,6 +110,7 @@ export interface AppState {
   downloads: DownloadTask[]
   modelStatus: ModelStatus
   packAvailability: PackAvailabilityState
+  scope: ScopeState
 }
 
 export class AppController {
@@ -122,6 +136,8 @@ export class AppController {
     const initialDownloads = downloadManager.getTasks()
     const activeDownloads = initialDownloads.filter(task => task.status === 'downloading')
     this.lastDownloadSignature = initialDownloads.map(task => `${task.id}:${task.status}`).join('|')
+    const scopeKey = getCurrentScopeKey()
+    const scopeRule = loadScopeRule(scopeKey)
     this.state = {
       config,
       uiLocale: config.uiLocale,
@@ -133,7 +149,7 @@ export class AppController {
       packFilter: 'all',
       logFilter: 'ALL',
       edit: { open: false, key: '', from: '', to: '', text: '', value: '', freq: 0 },
-      confirm: { open: false, title: '', message: '', confirmText: '', cancelText: '', danger: false },
+      confirm: { open: false, title: '', message: '', confirmText: '', cancelText: '', danger: false, extraText: '', onExtra: undefined },
       toast: { visible: false, message: '' },
       ball: {
         busy: false,
@@ -170,6 +186,12 @@ export class AppController {
         loading: false,
         checked: false,
         byLang: {},
+      },
+      scope: {
+        key: scopeKey,
+        rule: scopeRule,
+        resolved: null,
+        wasTranslatedBeforeInspector: false,
       },
     }
     setLocale(config.uiLocale)
@@ -254,7 +276,7 @@ export class AppController {
           }
         }
         ctrl.instance.clearElements()
-        ctrl.start()
+        this.startPageTranslation()
         this.state.ball.busy = ctrl.isBusy()
         this.notify()
       })()
@@ -484,11 +506,165 @@ export class AppController {
     if (!ctrl) {
       return
     }
-    ctrl.start()
+    const resolved = resolveScope(normalizeScopeRule(this.state.scope.rule, document), document)
+    this.state.scope.resolved = resolved
+    if (resolved.status === 'lost') {
+      this.handleLostScope()
+      return
+    }
+    if (resolved.status === 'partial') {
+      this.showToast(t('scope_partial'))
+    }
+    ctrl.start(resolved)
     this.state.ball.translated = true
     this.state.ball.busy = ctrl.isBusy()
     logger.info(`Translate started (${ctrl.instance.language.from}→${ctrl.instance.language.to})`)
     this.notify()
+  }
+
+  private handleLostScope(): void {
+    const ctrl = this.renderer
+    if (ctrl?.isTranslating()) {
+      ctrl.stop()
+      ctrl.instance.clearElements()
+    }
+    this.state.ball.translated = false
+    this.state.ball.busy = false
+    this.showConfirm({
+      title: t('scope_lost_title'),
+      message: t('scope_lost_message'),
+      confirmText: t('scope_lost_reselect'),
+      extraText: t('scope_lost_global'),
+      cancelText: t('cancel'),
+      danger: true,
+      onConfirm: () => {
+        this.enterScopeInspector()
+      },
+      onExtra: () => {
+        const next = normalizeScopeRule({
+          ...this.state.scope.rule,
+          key: this.state.scope.key || getCurrentScopeKey(),
+          mode: 'all',
+          include: [],
+        }, document)
+        this.applyScopeRule(next, false)
+        this.startPageTranslation()
+      },
+    })
+  }
+
+  private restartTranslationIfActive(): void {
+    const ctrl = this.renderer
+    if (!ctrl || !this.state.ball.translated) {
+      return
+    }
+    ctrl.stop()
+    ctrl.instance.clearElements()
+    this.state.ball.busy = false
+    this.startPageTranslation()
+  }
+
+  refreshScopeRule(resolve = true): void {
+    const key = getCurrentScopeKey()
+    const rule = loadScopeRule(key)
+    this.state.scope.key = key
+    this.state.scope.rule = rule
+    this.state.scope.resolved = resolve ? resolveScope(normalizeScopeRule(rule, document), document) : null
+    this.notify()
+  }
+
+  applyScopeRule(rule: ScopeRule, restart = false): boolean {
+    const key = this.state.scope.key || getCurrentScopeKey()
+    const normalized = normalizeScopeRule({ ...rule, key }, document)
+    try {
+      const saved = saveScopeRule(normalized)
+      this.state.scope.rule = saved
+    }
+    catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      logger.error(`Failed to save scope rule: ${msg}`)
+      this.showToast(t('scope_save_failed'))
+      return false
+    }
+    this.state.scope.resolved = resolveScope(this.state.scope.rule, document)
+    this.notify()
+    if (restart) {
+      this.restartTranslationIfActive()
+    }
+    return true
+  }
+
+  removeScopeRuleEntry(role: 'include' | 'exclude', id: string): void {
+    const key = this.state.scope.key || getCurrentScopeKey()
+    const next = removeScopeEntry(this.state.scope.rule, role, id, document)
+    this.applyScopeRule({ ...next, key }, this.state.ball.translated)
+  }
+
+  requestResetScopeRule(): void {
+    this.showConfirm({
+      title: t('scope_confirm_reset_title'),
+      message: t('scope_confirm_reset_message'),
+      confirmText: t('scope_confirm_reset_ok'),
+      cancelText: t('cancel'),
+      danger: true,
+      onConfirm: () => {
+        this.resetScopeRule()
+      },
+    })
+  }
+
+  resetScopeRule(): void {
+    const key = this.state.scope.key || getCurrentScopeKey()
+    try {
+      deleteScopeRule(key)
+    }
+    catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      logger.error(`Failed to reset scope rule: ${msg}`)
+      this.showToast(t('scope_save_failed'))
+      return
+    }
+    const empty = createEmptyScopeRule(key)
+    this.state.scope.rule = empty
+    this.state.scope.resolved = resolveScope(empty, document)
+    this.notify()
+    this.restartTranslationIfActive()
+  }
+
+  confirmInspectorSelection(picks: Array<{ locator: ElementLocator, label?: string, role: 'include' | 'exclude' }>): void {
+    const key = this.state.scope.key || getCurrentScopeKey()
+    let rule = normalizeScopeRule({ ...this.state.scope.rule, key }, document)
+    const includeEntries = picks.filter(pick => pick.role === 'include').map(pick => createScopeEntry(pick.locator, pick.label))
+    const excludeEntries = picks.filter(pick => pick.role === 'exclude').map(pick => createScopeEntry(pick.locator, pick.label))
+    if (includeEntries.length > 0) {
+      rule = mergeScopeEntries(rule, includeEntries, 'include', document)
+    }
+    if (excludeEntries.length > 0) {
+      rule = mergeScopeEntries(rule, excludeEntries, 'exclude', document)
+    }
+    const wasTranslated = this.state.scope.wasTranslatedBeforeInspector
+    this.state.scope.wasTranslatedBeforeInspector = false
+    if (!this.applyScopeRule(rule, false)) {
+      return
+    }
+    if (wasTranslated) {
+      this.startPageTranslation()
+    }
+    else {
+      this.showToast(t('scope_saved'))
+    }
+  }
+
+  cancelScopeInspector(): void {
+    if (this.state.scope.wasTranslatedBeforeInspector) {
+      this.state.scope.wasTranslatedBeforeInspector = false
+      this.startPageTranslation()
+    }
+    this.notify()
+  }
+
+  enterScopeInspector(): void {
+    logger.info('Scope inspector requested')
   }
 
   private async ensureModelForTranslation(): Promise<boolean> {
@@ -853,6 +1029,11 @@ export class AppController {
     this.state.settingsOpen = true
     this.state.cacheVersion++
     this.state.logVersion++
+    const key = getCurrentScopeKey()
+    const rule = loadScopeRule(key)
+    this.state.scope.key = key
+    this.state.scope.rule = rule
+    this.state.scope.resolved = resolveScope(normalizeScopeRule(rule, document), document)
     this.notify()
     if (this.state.activeTab === 'downloads') {
       void this.refreshModelStatus()
@@ -1078,13 +1259,20 @@ export class AppController {
   }
 
   closeConfirm(): void {
-    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined }
+    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined, onExtra: undefined }
     this.notify()
   }
 
   confirmOk(): void {
     const callback = this.state.confirm.onConfirm
-    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined }
+    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined, onExtra: undefined }
+    this.notify()
+    callback?.()
+  }
+
+  confirmExtra(): void {
+    const callback = this.state.confirm.onExtra
+    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined, onExtra: undefined }
     this.notify()
     callback?.()
   }
