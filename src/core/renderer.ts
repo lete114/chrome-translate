@@ -1,12 +1,14 @@
 import type { BilingualStyle } from '../ui/config'
 import type { Mode } from '../utils/constant'
 import type { LFUCache } from '../utils/LFUCache'
+import type { ResolvedScope } from './scope/rule'
 import type { ITextNodeInfo, ITextParagraph, TCombinedTextMap, TextExtractor } from './textExtractor'
 import type { ITranslateOptions, Translator } from './translator'
 import { getPageStyleText } from '../ui/injected'
-import { BILINGUAL_CONTAINER, BILINGUAL_LOADING, BILINGUAL_PARAGRAPH, DOM_SELECTORS, ORIGINAL_ATTR, PAGE_STYLE_ID, TRANSLATE_ATTR } from '../utils/constant'
+import { BILINGUAL_CONTAINER, BILINGUAL_LOADING, BILINGUAL_PARAGRAPH, DOM_SELECTORS, GENERATED_ATTR, ORIGINAL_ATTR, PAGE_STYLE_ID, TRANSLATE_ATTR } from '../utils/constant'
 import { logger } from '../utils/logger'
 import { applySpaces, debounce, isExcludedElement } from '../utils/public'
+import { isElementInScope } from './scope/rule'
 
 interface QueueItem {
   textParagraph: ITextParagraph
@@ -36,6 +38,8 @@ export class Renderer {
   batchSize = 6
   onBusyChange?: (busy: boolean) => void
   private activeCount = 0
+  private generation = 0
+  private currentScope?: ResolvedScope
   private pendingQueue: QueueItem[] = []
   private lastBusy = false
   private pageStyleEl: HTMLStyleElement | null = null
@@ -148,6 +152,27 @@ export class Renderer {
     )
   }
 
+  private collectParagraphs(scope: ResolvedScope) {
+    const textNodes: ITextNodeInfo[] = []
+    const seen = new Set<ITextNodeInfo['node']>()
+    for (const root of scope.includeElements) {
+      if (!root.isConnected) {
+        continue
+      }
+      const nodes = this.textExtractor.extractTextNodes(
+        root as HTMLElement,
+        parent => isElementInScope(parent, scope),
+      )
+      for (const node of nodes) {
+        if (!seen.has(node.node)) {
+          seen.add(node.node)
+          textNodes.push(node)
+        }
+      }
+    }
+    return this.textExtractor.groupTextNodesByParagraph(textNodes)
+  }
+
   get isBusy(): boolean {
     return this.pendingQueue.length > 0 || this.activeCount > 0
   }
@@ -190,7 +215,6 @@ export class Renderer {
   stop() {
     this.isRunning = false
     this.pendingQueue = []
-    this.activeCount = 0
     this.notifyBusy()
 
     this.observer?.disconnect()
@@ -200,22 +224,32 @@ export class Renderer {
     logger.info('Translation stopped')
   }
 
-  start() {
+  start(scope?: ResolvedScope) {
     if (this.language.from === this.language.to) {
       return
     }
     this.stop()
+    const generation = ++this.generation
+    const currentScope: ResolvedScope = scope ?? {
+      mode: 'all',
+      includeElements: [this.el],
+      excludeElements: [],
+      entries: { include: [], exclude: [] },
+      status: 'ok',
+      ruleUpdatedAt: 0,
+    }
+    this.currentScope = currentScope
     this.ensurePageStyle()
 
     this.isRunning = true
     const groupedNodes = new Map<HTMLElement, ITextParagraph>()
 
-    const paragraphs = this.getGroupTextNodesByParagraph(this.el)
+    const paragraphs = this.collectParagraphs(currentScope)
     logger.info(`Translation started, ${paragraphs.length} paragraphs found`)
 
     const observerCallback: IntersectionObserverCallback = (entries, observer) => {
       entries.forEach(async (entry) => {
-        if (this.isRunning && entry.isIntersecting) {
+        if (this.isRunning && this.generation === generation && entry.isIntersecting) {
           const node = entry.target as HTMLElement
 
           if (node.hasAttribute(TRANSLATE_ATTR)) {
@@ -241,17 +275,29 @@ export class Renderer {
     })
 
     const mutationCallback: MutationCallback = (mutations, _observer) => {
-      mutations.forEach((mutation) => {
-        mutation.addedNodes.forEach((node) => {
+      if (!this.isRunning || this.generation !== generation) {
+        return
+      }
+      let hasNewElement = false
+      for (const mutation of mutations) {
+        for (const node of Array.from(mutation.addedNodes)) {
           if (node.nodeType === Node.ELEMENT_NODE) {
-            this.getGroupTextNodesByParagraph(this.el).forEach((group) => {
-              if (!groupedNodes.has(group.container)) {
-                groupedNodes.set(group.container, group)
-                this.observer?.observe(group.container)
-              }
-            })
+            hasNewElement = true
+            break
           }
-        })
+        }
+        if (hasNewElement) {
+          break
+        }
+      }
+      if (!hasNewElement) {
+        return
+      }
+      this.collectParagraphs(this.currentScope ?? currentScope).forEach((group) => {
+        if (!groupedNodes.has(group.container)) {
+          groupedNodes.set(group.container, group)
+          this.observer?.observe(group.container)
+        }
       })
     }
     this.mutationObserver = new MutationObserver(debounce(mutationCallback, 500))
@@ -267,16 +313,19 @@ export class Renderer {
   private processQueue(): void {
     while (this.isRunning && this.activeCount < this.batchSize && this.pendingQueue.length > 0) {
       const item = this.pendingQueue.shift()!
+      const generation = this.generation
       this.activeCount++
-      this.processItem(item).finally(() => {
+      this.processItem(item, generation).finally(() => {
         this.activeCount--
         this.notifyBusy()
-        this.processQueue()
+        if (this.isRunning && generation === this.generation) {
+          this.processQueue()
+        }
       })
     }
   }
 
-  private async processItem(item: QueueItem): Promise<void> {
+  private async processItem(item: QueueItem, generation: number): Promise<void> {
     const { textParagraph, cancelLoading } = item
 
     try {
@@ -284,22 +333,28 @@ export class Renderer {
         const translateOptions = { from: this.language.from, to: this.language.to, map: textParagraph.combinedTextMap, text: textParagraph.combinedText }
         textParagraph.translate = await this.translateHTML(translateOptions)
         cancelLoading()
+        if (generation !== this.generation || !this.isRunning) {
+          return
+        }
         if (this.mode === 'bilingual') {
-          this.isRunning && this.createParagraphBilingualDisplayHTML(textParagraph)
+          this.createParagraphBilingualDisplayHTML(textParagraph)
         }
         else {
-          this.isRunning && this.createParagraphReplaceDisplay(textParagraph)
+          this.createParagraphReplaceDisplay(textParagraph)
         }
       }
       else {
         const translateOptions = { textNodes: textParagraph.textNodes, from: this.language.from, to: this.language.to }
         textParagraph.textNodes = await this.translate(translateOptions)
         cancelLoading()
+        if (generation !== this.generation || !this.isRunning) {
+          return
+        }
         if (this.mode === 'bilingual') {
-          this.isRunning && this.createParagraphBilingualDisplay(textParagraph)
+          this.createParagraphBilingualDisplay(textParagraph)
         }
         else {
-          this.isRunning && this.createParagraphReplaceDisplay(textParagraph)
+          this.createParagraphReplaceDisplay(textParagraph)
         }
       }
       const preview = (textParagraph.combinedText ?? textParagraph.textNodes[0]?.text ?? '').slice(0, 50)
@@ -318,6 +373,7 @@ export class Renderer {
     const loading = document.createElement('span')
     loading.className = BILINGUAL_LOADING
     loading.setAttribute('aria-hidden', 'true')
+    loading.setAttribute(GENERATED_ATTR, 'true')
     el.appendChild(loading)
     this.translateLoadingElements.push(loading)
 
@@ -346,6 +402,7 @@ export class Renderer {
       wrap.appendChild(text)
     }
     wrap.classList.add(BILINGUAL_PARAGRAPH)
+    wrap.setAttribute(GENERATED_ATTR, 'true')
     this.translateElements.push(wrap)
     return wrap
   }
@@ -353,6 +410,7 @@ export class Renderer {
   createParagraphBilingualWrapper(textParagraph: ITextParagraph) {
     const wrap: HTMLElement = document.createElement('div')
     wrap.classList.add(BILINGUAL_PARAGRAPH)
+    wrap.setAttribute(GENERATED_ATTR, 'true')
     this.translateElements.push(wrap)
 
     const container = textParagraph.container
@@ -466,7 +524,9 @@ export class Renderer {
 
   createParagraphReplaceDisplay(textParagraph: ITextParagraph) {
     const container = textParagraph.container
-    container.setAttribute(ORIGINAL_ATTR, container.innerHTML)
+    if (!container.hasAttribute(ORIGINAL_ATTR)) {
+      container.setAttribute(ORIGINAL_ATTR, container.innerHTML)
+    }
 
     if (textParagraph.translate) {
       container.innerHTML = textParagraph.translate

@@ -4,7 +4,7 @@
  * Modified for Chrome Translate.
  */
 import type { TTextFlags } from '../utils/public'
-import { BILINGUAL_PARAGRAPH, DOM_SELECTORS, PREFIX } from '../utils/constant'
+import { BILINGUAL_PARAGRAPH, DOM_SELECTORS, GENERATED_ATTR, PREFIX } from '../utils/constant'
 import { checkStartEndSpaces, hasSignificantText } from '../utils/public'
 
 export interface ITextNodeInfo {
@@ -51,12 +51,12 @@ export class TextExtractor {
   /**
    * Extract translatable text nodes
    */
-  extractTextNodes(rootElement = document.body) {
+  extractTextNodes(rootElement = document.body, scopeFilter?: (parent: HTMLElement) => boolean) {
     const textNodes: ITextNodeInfo[] = []
     const excludeSelectors = this.excludeSelectors
 
     // Tree walker with filtering
-    const walker = this.createOptimizedWalker(rootElement, excludeSelectors)
+    const walker = this.createOptimizedWalker(rootElement, excludeSelectors, scopeFilter)
 
     let node = walker.nextNode() as HTMLElement | null
     while (node) {
@@ -410,9 +410,20 @@ export class TextExtractor {
   /**
    * Create tree walker
    */
-  createOptimizedWalker(rootElement: HTMLElement, excludeSelectors: string[]) {
+  createOptimizedWalker(
+    rootElement: HTMLElement,
+    excludeSelectors: string[],
+    scopeFilter?: (parent: HTMLElement) => boolean,
+  ) {
     return document.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
+        const parent = (node as Text).parentElement
+        if (!parent) {
+          return NodeFilter.FILTER_REJECT
+        }
+        if (scopeFilter && !scopeFilter(parent)) {
+          return NodeFilter.FILTER_REJECT
+        }
         return this.isTranslatableTextNode(
           node as HTMLElement,
           excludeSelectors,
@@ -431,6 +442,11 @@ export class TextExtractor {
     excludeSelectors = this.excludeSelectors,
   ) {
     if (!node || !node.parentElement) {
+      return false
+    }
+
+    // 检查是否在脚本生成的双语/加载节点中
+    if (node.parentElement.closest(`[${GENERATED_ATTR}]`)) {
       return false
     }
 
