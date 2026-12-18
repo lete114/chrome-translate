@@ -103,6 +103,13 @@ interface TranslateRefs {
   bilingualCustomInput: HTMLTextAreaElement
   selectionSwitch: HTMLButtonElement
   batchInput: HTMLInputElement
+  scopeKey: HTMLElement
+  scopeMode: HTMLElement
+  scopeIncludeCount: HTMLElement
+  scopeExcludeCount: HTMLElement
+  scopeList: HTMLElement
+  scopeSelectBtn: HTMLButtonElement
+  scopeResetBtn: HTMLButtonElement
   providerGroup: HTMLDivElement
   providerCard: HTMLDivElement
   apiKeyInput: HTMLInputElement
@@ -216,6 +223,44 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
   })
   batchInput.addEventListener('change', () => controller.setBatchSize(Number(batchInput.value)))
 
+  const scopeKey = h('span', { 'class': 'ct-scope-key', 'data-scope-key': '' })
+  const scopeMode = h('span', { 'class': 'ct-scope-badge', 'data-scope-mode': '' })
+  const scopeIncludeCount = h('span', { 'data-scope-count-include': '' }, '0')
+  const scopeExcludeCount = h('span', { 'data-scope-count-exclude': '' }, '0')
+  const scopeList = h('div', { class: 'ct-scope-list' })
+  const scopeSelectBtn = h('button', {
+    'type': 'button',
+    'class': 'ct-btn ct-btn-secondary ct-scope-select',
+    'data-i18n': 'scope_select',
+  })
+  scopeSelectBtn.addEventListener('click', () => controller.enterScopeInspector())
+  const scopeResetBtn = h('button', {
+    'type': 'button',
+    'class': 'ct-btn ct-btn-ghost ct-scope-reset hidden',
+    'data-i18n': 'scope_reset',
+  })
+  scopeResetBtn.addEventListener('click', () => controller.requestResetScopeRule())
+  scopeList.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-scope-role][data-scope-id]')
+    if (!btn) {
+      return
+    }
+    controller.removeScopeRuleEntry(btn.dataset.scopeRole as 'include' | 'exclude', btn.dataset.scopeId!)
+  })
+  const scopeBlock = h(
+    'div',
+    { class: 'ct-scope-block' },
+    h('div', { class: 'ct-section-head ct-section-head-spaced' }, h('h3', { 'class': 'ct-section-title', 'data-i18n': 'scope_section' }), h('p', { 'class': 'ct-section-desc', 'data-i18n': 'scope_section_desc' })),
+    h(
+      'div',
+      { class: 'ct-scope-meta' },
+      h('div', { class: 'ct-scope-meta-row' }, h('span', { 'class': 'ct-scope-meta-label', 'data-i18n': 'scope_current_site' }), scopeKey, scopeMode),
+      h('div', { class: 'ct-scope-meta-row' }, h('span', { class: 'ct-scope-meta-label' }, h('span', { 'data-i18n': 'scope_include' }), ' ', scopeIncludeCount), h('span', { class: 'ct-scope-meta-label' }, h('span', { 'data-i18n': 'scope_exclude' }), ' ', scopeExcludeCount)),
+    ),
+    h('div', { class: 'ct-scope-actions' }, scopeSelectBtn, scopeResetBtn),
+    scopeList,
+  )
+
   const providerGroup = buildSegGroup('Active Provider', [
     { value: 'chrome', i18n: 'provider_chrome', attr: 'data-val' },
     { value: 'openai', i18n: 'provider_openai', attr: 'data-val' },
@@ -258,7 +303,7 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
 
   const providerCard = h('div', { class: 'ct-provider-card' }, h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-api-key', 'data-i18n': 'api_key' }), h('div', { class: 'ct-input-icon-wrap' }, apiKeyInput, toggleKeyBtn)), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-base-url', 'data-i18n': 'base_url' }), baseUrlInput)), h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-model', 'data-i18n': 'model' }), buildSelectWrap(modelSelect)), h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:8px;' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-temp', 'data-i18n': 'temperature' }), temperatureInput), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-max-tokens', 'data-i18n': 'max_tokens' }), maxTokensInput))), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-prompt', 'data-i18n': 'system_prompt' }), promptInput))
 
-  const el = h('div', { 'class': 'ct-panel-translate', 'role': 'tabpanel', 'aria-labelledby': 'ct-tab-translate' }, h('div', { class: 'ct-section-head' }, h('h3', { 'class': 'ct-section-title', 'data-i18n': 'sec_translation' }), h('p', { 'class': 'ct-section-desc', 'data-i18n': 'sec_translation_desc' })), h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-src-lang', 'data-i18n': 'src_lang' }), buildSelectWrap(srcSelect)), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-dst-lang', 'data-i18n': 'dst_lang' }), buildSelectWrap(dstSelect))), h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'trans_mode' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'trans_mode_desc' })), modeGroup.el), h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'disp_mode' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'disp_mode_desc' })), displayGroup.el), bilingualBlock, h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'sel_trans' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'sel_trans_desc' })), selectionSwitch), h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'batch_size' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'batch_size_desc' })), batchInput), h('div', { class: 'ct-divider' }), h('div', { class: 'ct-section-head' }, h('h3', { 'class': 'ct-section-title', 'data-i18n': 'sec_provider' }), h('p', { 'class': 'ct-section-desc', 'data-i18n': 'sec_provider_desc' })), h('div', { class: 'ct-row', style: 'margin-bottom:0;' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'active_provider' })), providerGroup.el), providerCard)
+  const el = h('div', { 'class': 'ct-panel-translate', 'role': 'tabpanel', 'aria-labelledby': 'ct-tab-translate' }, h('div', { class: 'ct-section-head' }, h('h3', { 'class': 'ct-section-title', 'data-i18n': 'sec_translation' }), h('p', { 'class': 'ct-section-desc', 'data-i18n': 'sec_translation_desc' })), h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-src-lang', 'data-i18n': 'src_lang' }), buildSelectWrap(srcSelect)), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-dst-lang', 'data-i18n': 'dst_lang' }), buildSelectWrap(dstSelect))), h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'trans_mode' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'trans_mode_desc' })), modeGroup.el), h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'disp_mode' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'disp_mode_desc' })), displayGroup.el), bilingualBlock, h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'sel_trans' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'sel_trans_desc' })), selectionSwitch), h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'batch_size' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'batch_size_desc' })), batchInput), scopeBlock, h('div', { class: 'ct-divider' }), h('div', { class: 'ct-section-head' }, h('h3', { 'class': 'ct-section-title', 'data-i18n': 'sec_provider' }), h('p', { 'class': 'ct-section-desc', 'data-i18n': 'sec_provider_desc' })), h('div', { class: 'ct-row', style: 'margin-bottom:0;' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'active_provider' })), providerGroup.el), providerCard)
 
   return {
     el,
@@ -273,6 +318,13 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
     bilingualCustomInput,
     selectionSwitch,
     batchInput,
+    scopeKey,
+    scopeMode,
+    scopeIncludeCount,
+    scopeExcludeCount,
+    scopeList,
+    scopeSelectBtn,
+    scopeResetBtn,
     providerGroup: providerGroup.el,
     providerCard,
     apiKeyInput,
@@ -1292,6 +1344,59 @@ export class AppView {
     setInputValue(tr.bilingualCustomInput, config.bilingualCustomCss)
     tr.selectionSwitch.setAttribute('aria-checked', String(config.selectionTranslate))
     setInputValue(tr.batchInput, String(config.batchSize))
+
+    const scope = state.scope
+    const scopeRule = scope.rule
+    tr.scopeKey.textContent = scope.key
+    tr.scopeMode.textContent = scopeRule.mode === 'custom' ? t('scope_mode_custom') : t('scope_mode_all')
+    tr.scopeIncludeCount.textContent = String(scopeRule.include.length)
+    tr.scopeExcludeCount.textContent = String(scopeRule.exclude.length)
+    const scopeEmpty = scopeRule.include.length === 0 && scopeRule.exclude.length === 0
+    setHidden(tr.scopeResetBtn, scopeEmpty)
+    tr.scopeResetBtn.disabled = scopeEmpty
+    const resolvedStatus = new Map<string, string>()
+    for (const item of [...(scope.resolved?.entries.include ?? []), ...(scope.resolved?.entries.exclude ?? [])]) {
+      resolvedStatus.set(item.entry.id, item.status)
+    }
+    const scopeSignature = [
+      scope.key,
+      scopeRule.mode,
+      locale,
+      ...scopeRule.include.map(entry => `i:${entry.id}:${entry.label ?? entry.locator.selector}:${entry.locator.selector}:${resolvedStatus.get(entry.id) ?? ''}`),
+      ...scopeRule.exclude.map(entry => `e:${entry.id}:${entry.label ?? entry.locator.selector}:${entry.locator.selector}:${resolvedStatus.get(entry.id) ?? ''}`),
+    ].join('|')
+    if (tr.scopeList.dataset.signature !== scopeSignature) {
+      tr.scopeList.dataset.signature = scopeSignature
+      clear(tr.scopeList)
+      if (scopeEmpty) {
+        tr.scopeList.appendChild(h('div', { class: 'ct-scope-empty' }, t('scope_empty')))
+      }
+      else {
+        const addItem = (role: 'include' | 'exclude', entry: typeof scopeRule.include[number]): void => {
+          const status = resolvedStatus.get(entry.id)
+          const item = h('div', { 'class': 'ct-scope-item', 'data-entry-id': entry.id, 'data-entry-role': role })
+          item.appendChild(h('span', { class: `ct-scope-badge ct-scope-badge-${role}` }, t(role === 'include' ? 'scope_include' : 'scope_exclude')))
+          item.appendChild(h('span', { class: 'ct-scope-label' }, entry.label ?? entry.locator.selector))
+          if (status && status !== 'ok') {
+            item.appendChild(h('span', { class: 'ct-scope-invalid' }, t('scope_invalid')))
+          }
+          item.appendChild(h('button', {
+            'type': 'button',
+            'class': 'ct-btn ct-btn-ghost ct-btn-icon ct-scope-remove',
+            'data-scope-role': role,
+            'data-scope-id': entry.id,
+            'aria-label': t('scope_remove'),
+          }, icon('close')))
+          tr.scopeList.appendChild(item)
+        }
+        for (const entry of scopeRule.include) {
+          addItem('include', entry)
+        }
+        for (const entry of scopeRule.exclude) {
+          addItem('exclude', entry)
+        }
+      }
+    }
 
     for (const button of tr.providerGroup.querySelectorAll<HTMLButtonElement>('[data-val]')) {
       button.setAttribute('aria-checked', String(button.dataset.val === config.provider))

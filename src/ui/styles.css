@@ -1786,6 +1786,114 @@
   padding: 24px 16px;
 }
 
+.ct-scope-block {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--ct-border-subtle);
+  border-radius: var(--ct-radius-control);
+  background: var(--ct-bg-subtle);
+}
+
+.ct-scope-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.ct-scope-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--ct-text-sm);
+  color: var(--ct-text-secondary);
+}
+
+.ct-scope-meta-label {
+  color: var(--ct-text-tertiary);
+  font-size: var(--ct-text-xs);
+}
+
+.ct-scope-key {
+  font-family: var(--ct-font-mono);
+  font-size: var(--ct-text-xs);
+  color: var(--ct-text-primary);
+  background: var(--ct-bg-surface);
+  border: 1px solid var(--ct-border-subtle);
+  border-radius: 4px;
+  padding: 2px 6px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ct-scope-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: var(--ct-text-xs);
+  font-weight: var(--ct-font-medium);
+  background: var(--ct-bg-muted);
+  color: var(--ct-text-secondary);
+}
+
+.ct-scope-badge-include {
+  background: color-mix(in srgb, var(--ct-accent-brand) 14%, transparent);
+  color: var(--ct-accent-brand);
+}
+
+.ct-scope-badge-exclude {
+  background: color-mix(in srgb, var(--ct-error-text) 12%, transparent);
+  color: var(--ct-error-text);
+}
+
+.ct-scope-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ct-scope-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ct-scope-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--ct-bg-surface);
+  border: 1px solid var(--ct-border-subtle);
+  font-size: var(--ct-text-sm);
+}
+
+.ct-scope-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ct-text-primary);
+}
+
+.ct-scope-invalid {
+  color: var(--ct-error-text);
+  font-size: var(--ct-text-xs);
+}
+
+.ct-scope-remove {
+  flex-shrink: 0;
+}
+
+.ct-scope-empty {
+  padding: 10px 4px;
+  color: var(--ct-text-tertiary);
+  font-size: var(--ct-text-xs);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ct-icon-download {
     animation: none !important;
