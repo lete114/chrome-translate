@@ -1,0 +1,110 @@
+# Builds and verifies the userscript from a v<version> tag, then opens a draft
+# GitHub release with the userscript and metadata assets. A maintainer reviews
+# and publishes the draft manually.
+#
+# workflow_dispatch runs the same version check, tests and build without
+# creating or updating any release, which makes the pipeline testable.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      tag: ${{ steps.read.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read and check the version
+        id: read
+        run: |
+          version="$(jq -r .version package.json)"
+          [ -n "$version" ] || { echo "::error::cannot read package.json version"; exit 1; }
+          tag="v$version"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match package.json version $tag"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "### Chrome Translate $version" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Verify and build
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm exec tsc -b
+      - run: pnpm test
+      - run: pnpm build
+      - name: Verify build output
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          built_version="$(sed -n 's|^// @version[[:space:]]*||p' dist/chrome-translate.user.js | head -n 1)"
+          if [ "$built_version" != "$VERSION" ]; then
+            echo "::error::Built userscript version ${built_version} does not match expected ${VERSION} (${TAG})"
+            exit 1
+          fi
+          test -s dist/chrome-translate.meta.js
+      - uses: actions/upload-artifact@v7
+        with:
+          name: userscript
+          path: |
+            dist/chrome-translate.user.js
+            dist/chrome-translate.meta.js
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: github.event_name == 'push'
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # `gh release` needs a checked-out repository to know which one to use.
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: userscript
+          path: artifacts
+      - name: Create or update the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          ls -l artifacts
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* \
+              --draft \
+              --title "Chrome Translate $VERSION" \
+              --generate-notes
+          fi

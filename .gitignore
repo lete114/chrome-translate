@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 .vitest
 dist-ssr
+dist/chrome-translate.meta.js
 *.local
 
 # Editor directories and files
