@@ -6,6 +6,12 @@ It adds a floating translate button to every webpage. Click it to translate visi
 
 > Text extraction logic in `src/core/textExtractor.ts` is adapted from [sxueck/open-translate — `src/core/textExtractor.js`](https://github.com/sxueck/open-translate/blob/925aa5ec14416cde8c6ffa98aab3ecfc33b04e81/src/core/textExtractor.js), with further modifications for this project.
 
+## 🛠️ Installation
+
+1. Install a userscript manager such as [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
+2. Install the latest release: [lete114/chrome-translate/chrome-translate.user.js](https://github.com/lete114/chrome-translate/releases/latest/download/chrome-translate.user.js)
+3. Requires Chrome 138 or later. Updates are checked automatically via the latest GitHub Release.
+
 ## 📸 Screenshot
 
 ![Chrome Translate settings dialog in dark Chinese and light English themes](assets/settings.png)
@@ -111,10 +117,6 @@ The settings dialog contains five tabs:
 6. Paragraphs are translated in batches and cached.
 7. Translations are inserted inline according to the selected bilingual style.
 8. Click the button again to remove inserted translations and restore the original page.
-
-## 🛠️ Installation
-
-Userscript: [lete114/chrome-translate/chrome-translate.user.js](https://raw.githubusercontent.com/lete114/chrome-translate/refs/heads/main/dist/chrome-translate.user.js)
 
 ## 📌 Notes and limitations
 

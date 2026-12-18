@@ -1,5 +1,6 @@
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
+import pkg from './package.json'
 
 export default defineConfig({
   resolve: {
@@ -8,7 +9,7 @@ export default defineConfig({
     },
   },
   define: {
-    __APP_VERSION__: JSON.stringify('0.0.4'),
+    __APP_VERSION__: JSON.stringify(pkg.version),
   },
   test: {
     include: ['test/**/*.test.ts'],
