@@ -1,8 +1,10 @@
+import type { BilingualStyle } from '../ui/config'
 import type { Mode } from '../utils/constant'
 import type { LFUCache } from '../utils/LFUCache'
 import type { ITextNodeInfo, ITextParagraph, TCombinedTextMap, TextExtractor } from './textExtractor'
 import type { ITranslateOptions, Translator } from './translator'
-import { BILINGUAL_CONTAINER, BILINGUAL_PARAGRAPH, DOM_SELECTORS, ORIGINAL_ATTR, TRANSLATE_ATTR } from '../utils/constant'
+import { getPageStyleText } from '../ui/injected'
+import { BILINGUAL_CONTAINER, BILINGUAL_LOADING, BILINGUAL_PARAGRAPH, DOM_SELECTORS, ORIGINAL_ATTR, PAGE_STYLE_ID, TRANSLATE_ATTR } from '../utils/constant'
 import { logger } from '../utils/logger'
 import { applySpaces, debounce, isExcludedElement } from '../utils/public'
 
@@ -14,6 +16,8 @@ interface QueueItem {
 export interface IRendererOptions extends ITranslateOptions {
   el?: HTMLElement
   useHTML?: boolean
+  bilingualStyle?: BilingualStyle
+  bilingualCustomCss?: string
   textExtractor: TextExtractor
   translator: Translator
   LFUCache: LFUCache
@@ -26,10 +30,15 @@ export class Renderer {
   el: HTMLElement
   useHTML = false
   mode: Mode = 'bilingual'
+  bilingualStyle: BilingualStyle = 'accent'
+  bilingualCustomCss = ''
   isRunning = false
   batchSize = 6
+  onBusyChange?: (busy: boolean) => void
   private activeCount = 0
   private pendingQueue: QueueItem[] = []
+  private lastBusy = false
+  private pageStyleEl: HTMLStyleElement | null = null
   observer: IntersectionObserver | undefined
   mutationObserver: MutationObserver | undefined
   translateElements: HTMLElement[] = []
@@ -42,6 +51,8 @@ export class Renderer {
     this.language = { from: options.from, to: options.to }
     this.el = options.el || document.body
     this.useHTML = options.useHTML || false
+    this.bilingualStyle = options.bilingualStyle ?? 'accent'
+    this.bilingualCustomCss = options.bilingualCustomCss ?? ''
   }
 
   async translate({ textNodes, from, to }: ITranslateOptions & { textNodes: ITextNodeInfo[] }) {
@@ -137,10 +148,50 @@ export class Renderer {
     )
   }
 
+  get isBusy(): boolean {
+    return this.pendingQueue.length > 0 || this.activeCount > 0
+  }
+
+  private notifyBusy(): void {
+    const busy = this.isBusy
+    if (busy === this.lastBusy) {
+      return
+    }
+    this.lastBusy = busy
+    this.onBusyChange?.(busy)
+  }
+
+  setBilingualStyle(style: BilingualStyle, customCss = ''): void {
+    this.bilingualStyle = style
+    this.bilingualCustomCss = customCss
+    const text = getPageStyleText(style, customCss)
+    if (this.pageStyleEl?.isConnected) {
+      this.pageStyleEl.textContent = text
+      return
+    }
+    const existing = document.getElementById(PAGE_STYLE_ID) as HTMLStyleElement | null
+    if (existing) {
+      existing.textContent = text
+      this.pageStyleEl = existing
+    }
+  }
+
+  private ensurePageStyle(): void {
+    let el = document.getElementById(PAGE_STYLE_ID) as HTMLStyleElement | null
+    if (!el) {
+      el = document.createElement('style')
+      el.id = PAGE_STYLE_ID
+      document.head.appendChild(el)
+    }
+    el.textContent = getPageStyleText(this.bilingualStyle, this.bilingualCustomCss)
+    this.pageStyleEl = el
+  }
+
   stop() {
     this.isRunning = false
     this.pendingQueue = []
     this.activeCount = 0
+    this.notifyBusy()
 
     this.observer?.disconnect()
     this.mutationObserver?.disconnect()
@@ -154,6 +205,7 @@ export class Renderer {
       return
     }
     this.stop()
+    this.ensurePageStyle()
 
     this.isRunning = true
     const groupedNodes = new Map<HTMLElement, ITextParagraph>()
@@ -208,6 +260,7 @@ export class Renderer {
 
   private enqueueTranslation(item: QueueItem): void {
     this.pendingQueue.push(item)
+    this.notifyBusy()
     this.processQueue()
   }
 
@@ -217,6 +270,7 @@ export class Renderer {
       this.activeCount++
       this.processItem(item).finally(() => {
         this.activeCount--
+        this.notifyBusy()
         this.processQueue()
       })
     }
@@ -260,33 +314,19 @@ export class Renderer {
   }
 
   createLodingDisplay(el: HTMLElement) {
+    this.ensurePageStyle()
     const loading = document.createElement('span')
-    Object.assign(loading.style, {
-      width: '0.6em',
-      height: '0.6em',
-      border: '2px solid rgba(0, 0, 0, 0.1)',
-      borderTopColor: '#09f',
-      borderRadius: '50%',
-      pointerEvents: 'none',
-      display: 'inline-block',
-      marginLeft: '10px',
-      marginRight: '10px',
-      verticalAlign: 'middle',
-    } as CSSStyleDeclaration)
-
+    loading.className = BILINGUAL_LOADING
+    loading.setAttribute('aria-hidden', 'true')
     el.appendChild(loading)
-
-    const animation = loading.animate(
-      [
-        { transform: 'rotate(0deg)' },
-        { transform: 'rotate(360deg)' },
-      ],
-      { duration: 600, iterations: Infinity, easing: 'linear' },
-    )
+    this.translateLoadingElements.push(loading)
 
     return () => {
-      animation.cancel()
       loading.remove()
+      const index = this.translateLoadingElements.indexOf(loading)
+      if (index !== -1) {
+        this.translateLoadingElements.splice(index, 1)
+      }
     }
   }
 
@@ -313,7 +353,6 @@ export class Renderer {
   createParagraphBilingualWrapper(textParagraph: ITextParagraph) {
     const wrap: HTMLElement = document.createElement('div')
     wrap.classList.add(BILINGUAL_PARAGRAPH)
-    wrap.style.margin = '8px 0'
     this.translateElements.push(wrap)
 
     const container = textParagraph.container

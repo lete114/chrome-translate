@@ -1,3 +1,8 @@
+/**
+ * Text extraction logic adapted from sxueck/open-translate:
+ * https://github.com/sxueck/open-translate/blob/925aa5ec14416cde8c6ffa98aab3ecfc33b04e81/src/core/textExtractor.js
+ * Modified for Chrome Translate.
+ */
 import type { TTextFlags } from '../utils/public'
 import { BILINGUAL_PARAGRAPH, DOM_SELECTORS, PREFIX } from '../utils/constant'
 import { checkStartEndSpaces, hasSignificantText } from '../utils/public'

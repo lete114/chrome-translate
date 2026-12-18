@@ -1,17 +1,41 @@
-import type { Progress } from '../progress'
+import type { DownloadManager } from '../downloads'
 import type { ITranslateOptions, ITranslationProvider } from '../translator'
 import { logger } from '../../utils/logger'
+import { canonicalLanguagePair, downloadManager, translatorTaskId } from '../downloads'
 
 export interface IChromeTranslatorOptions {
-  progress?: Progress
+  downloads?: DownloadManager
 }
+
+export type ChromeAvailability = AIAvailability | 'unsupported'
 
 export class ChromeTranslator implements ITranslationProvider {
   private translatorCacheMap = new Map<string, Promise<any>>()
-  private progress?: Progress
+  private downloads: DownloadManager
 
   constructor(options: IChromeTranslatorOptions = {}) {
-    this.progress = options.progress
+    this.downloads = options.downloads ?? downloadManager
+  }
+
+  async availability(from: string, to: string): Promise<ChromeAvailability> {
+    const api = (window as any).Translator
+    if (!api) {
+      return 'unsupported'
+    }
+    try {
+      const availability = await api.availability({
+        sourceLanguage: from,
+        targetLanguage: to,
+      })
+      return (availability ?? 'unavailable') as ChromeAvailability
+    }
+    catch {
+      return 'unavailable'
+    }
+  }
+
+  async prepare(from: string, to: string): Promise<void> {
+    await this.getTranslator({ from, to })
   }
 
   async translate(options: ITranslateOptions & { text: string }): Promise<string> {
@@ -30,10 +54,10 @@ export class ChromeTranslator implements ITranslationProvider {
       targetLanguage: options.to,
     }
 
-    const availability = await api.availability(languages)
+    const availability = await this.availability(options.from, options.to)
     logger.info(`Chrome translator: availability=${availability} (${options.from}→${options.to})`)
 
-    if (availability === 'unavailable') {
+    if (availability === 'unavailable' || availability === 'unsupported') {
       throw new Error(`Translation from ${options.from} to ${options.to} is not supported by Chrome API`)
     }
 
@@ -41,16 +65,30 @@ export class ChromeTranslator implements ITranslationProvider {
       return api.create(languages)
     }
 
-    return api.create({
-      ...languages,
-      monitor: (monitor: any) => {
-        const progess = this.progress?.createProgressElement({ title: 'Downloading Translator...' })
-        monitor.addEventListener('downloadprogress', (e: any) => {
-          const percentage = Math.floor(e.loaded * 100)
-          progess?.showProgress(percentage)
-        })
-      },
+    const [pairFrom, pairTo] = canonicalLanguagePair(options.from, options.to)
+    const task = this.downloads.start(translatorTaskId(options.from, options.to), {
+      type: 'translator',
+      from: pairFrom,
+      to: pairTo,
     })
+
+    try {
+      const translator = await api.create({
+        ...languages,
+        monitor: (monitor: any) => {
+          monitor.addEventListener('downloadprogress', (e: any) => {
+            task.update(Math.round(e.loaded * 100))
+          })
+        },
+      })
+      task.complete()
+      return translator
+    }
+    catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      task.fail(msg)
+      throw err
+    }
   }
 
   private async getTranslator(options: ITranslateOptions): Promise<any> {

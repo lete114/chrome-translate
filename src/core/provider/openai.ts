@@ -130,8 +130,4 @@ export class OpenAITranslator implements ITranslationProvider {
       })
     })
   }
-
-  detectPageLanguage(): string {
-    return document.documentElement.lang || 'en'
-  }
 }

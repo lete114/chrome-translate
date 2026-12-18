@@ -1,0 +1,35 @@
+import { svgFromString } from './dom'
+
+/**
+ * All icons are copied 1:1 from docs/ui-design/chrome_translate_interactive_ui_prototype.html.
+ */
+const SVG: Record<string, string> = {
+  translate: '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 3.6h7.2M5.1 1.75V3.6"/><path d="M7.1 3.6c-.55 3-2.25 5.3-4.85 6.55"/><path d="M3.25 6.2c.85 1.35 2.1 2.4 3.55 3.05"/><path d="M8.3 14.25 11.4 6.6l3.1 7.65M9.3 12h4.2"/></svg>',
+  translateSm: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 3.6h7.2M5.1 1.75V3.6"/><path d="M7.1 3.6c-.55 3-2.25 5.3-4.85 6.55"/><path d="M3.25 6.2c.85 1.35 2.1 2.4 3.55 3.05"/><path d="M8.3 14.25 11.4 6.6l3.1 7.65M9.3 12h4.2"/></svg>',
+  loader: '<svg class="ct-icon-spin" width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="5.5" stroke-opacity="0.22"/><path d="M8 2.5A5.5 5.5 0 0 1 13.5 8"/></svg>',
+  setting: '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.22 1.85L8.78 1.85L9.09 3.48L10.43 4.04L11.80 3.10L12.90 4.20L11.96 5.57L12.52 6.91L14.15 7.22L14.15 8.78L12.52 9.09L11.96 10.43L12.90 11.80L11.80 12.90L10.43 11.96L9.09 12.52L8.78 14.15L7.22 14.15L6.91 12.52L5.57 11.96L4.20 12.90L3.10 11.80L4.04 10.43L3.48 9.09L1.85 8.78L1.85 7.22L3.48 6.91L4.04 5.57L3.10 4.20L4.20 3.10L5.57 4.04L6.91 3.48Z"/><circle cx="8" cy="8" r="2.1"/></svg>',
+  copy: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/></svg>',
+  close: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  closeMd: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  database: '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v4c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8v4c0 1.1 2.2 2 5 2s5-.9 5-2V8"/></svg>',
+  logs: '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M3 8h10M3 11.5h6"/></svg>',
+  download: '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.25v7.25"/><path d="M4.75 6.5 8 9.75l3.25-3.25"/><path d="M2.75 12.75h10.5"/></svg>',
+  tabDownloads: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.25v7.25"/><path d="M4.75 6.5 8 9.75l3.25-3.25"/><path d="M2.75 12.75h10.5"/></svg>',
+  tabGeneral: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.22 1.85L8.78 1.85L9.09 3.48L10.43 4.04L11.80 3.10L12.90 4.20L11.96 5.57L12.52 6.91L14.15 7.22L14.15 8.78L12.52 9.09L11.96 10.43L12.90 11.80L11.80 12.90L10.43 11.96L9.09 12.52L8.78 14.15L7.22 14.15L6.91 12.52L5.57 11.96L4.20 12.90L3.10 11.80L4.04 10.43L3.48 9.09L1.85 8.78L1.85 7.22L3.48 6.91L4.04 5.57L3.10 4.20L4.20 3.10L5.57 4.04L6.91 3.48Z"/><circle cx="8" cy="8" r="2.1"/></svg>',
+  tabTranslate: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h7M6 2.5V4M8 4c-.4 2.4-1.8 4.4-4 5.5M4.8 6.5c.8 1.2 2 2.2 3.4 2.8"/><path d="M9.5 13.5 11.8 8l2.2 5.5M10.2 11.8h3.1"/></svg>',
+  tabCache: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v4c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8v4c0 1.1 2.2 2 5 2s5-.9 5-2V8"/></svg>',
+  tabLogs: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M3 8h10M3 11.5h6"/></svg>',
+  moon: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 9.8A5.5 5.5 0 0 1 6.2 2.5 5.5 5.5 0 1 0 13.5 9.8Z"/></svg>',
+  chevron: '<svg class="ct-select-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>',
+  chevronSm: '<svg class="ct-select-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>',
+  eye: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="1.8"/></svg>',
+  search: '<svg class="ct-input-prefix" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>',
+  refresh: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8"/></svg>',
+  edit: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 2.7a1.5 1.5 0 0 1 2.1 2.1L5.8 12.4 3 13l.6-2.8 7.7-7.5Z"/></svg>',
+  trash: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6 4.5V3h4v1.5M5 4.5l.6 8.5h4.8l.6-8.5"/></svg>',
+  alert: '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><path d="M8 5v3.5M8 11h.01"/></svg>',
+}
+
+export function icon(name: keyof typeof SVG): SVGElement {
+  return svgFromString(SVG[name])
+}

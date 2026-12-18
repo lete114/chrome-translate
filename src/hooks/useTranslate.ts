@@ -1,34 +1,34 @@
 import type { ITranslateOptions } from '../core/translator'
-import { Progress } from '../core/progress'
+import { downloadManager } from '../core/downloads'
 import { ChromeTranslator } from '../core/provider/chrome'
 import { Renderer } from '../core/renderer'
 import { TextExtractor } from '../core/textExtractor'
-import { Translator } from '../core/translator'
+import { normalizeLanguageTag, Translator } from '../core/translator'
 import { LFUCache } from '../utils/LFUCache'
 
 const textExtractorInstance = new TextExtractor()
-const progressInstance = new Progress()
-const translatorInstance = new Translator()
-translatorInstance.registerProvider('chrome', new ChromeTranslator({ progress: progressInstance }))
+const translatorInstance = new Translator({ downloads: downloadManager })
+translatorInstance.registerProvider('chrome', new ChromeTranslator({ downloads: downloadManager }))
 const cache = new LFUCache()
 
 let rendererInstance: Renderer | null = null
 
-export async function useTranslate(options: Partial<ITranslateOptions> = {}): Promise<{ instance: Renderer, isTranslating: () => boolean, start: () => void, stop: () => void }> {
+export async function useTranslate(options: Partial<ITranslateOptions> = {}): Promise<{ instance: Renderer, isTranslating: () => boolean, isBusy: () => boolean, start: () => void, stop: () => void }> {
   if (rendererInstance) {
     return {
       instance: rendererInstance,
       isTranslating: () => !!rendererInstance?.isRunning,
+      isBusy: () => !!rendererInstance?.isBusy,
       start: () => rendererInstance?.start(),
       stop: () => rendererInstance?.stop?.(),
     }
   }
 
   if (!options.from) {
-    options.from = await translatorInstance.detectPageLanguage()
+    options.from = 'auto'
   }
   if (!options.to) {
-    options.to = navigator.languages[0]
+    options.to = normalizeLanguageTag(navigator.languages[0]) || 'en'
   }
 
   rendererInstance = new Renderer({
@@ -53,6 +53,7 @@ export async function useTranslate(options: Partial<ITranslateOptions> = {}): Pr
   return {
     instance: rendererInstance,
     isTranslating: () => !!rendererInstance?.isRunning,
+    isBusy: () => !!rendererInstance?.isBusy,
     start,
     stop: () => rendererInstance?.stop?.(),
   }

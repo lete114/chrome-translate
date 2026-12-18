@@ -7,6 +7,8 @@ export const STORAGE_CONFIG_KEY = `${PREFIX}-config`
 
 export const BILINGUAL_CONTAINER = `${PREFIX}-bilingual-container`
 export const BILINGUAL_PARAGRAPH = `${PREFIX}-bilingual-paragraph`
+export const BILINGUAL_LOADING = `${PREFIX}-bilingual-loading`
+export const PAGE_STYLE_ID = `${PREFIX}-page-style`
 export const TRANSLATE_ATTR = `data-${PREFIX}-translate`
 export const ORIGINAL_ATTR = `data-${PREFIX}-original`
 export const SCROLLBAR_INFO = getScrollbarInfo()

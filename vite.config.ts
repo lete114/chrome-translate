@@ -1,8 +1,11 @@
-import UnoCSS from 'unocss/vite'
 import { defineConfig } from 'vite'
 import monkey from 'vite-plugin-monkey'
+import pkg from './package.json'
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
   plugins: [
     monkey({
       entry: 'src/main.ts',
@@ -11,9 +14,6 @@ export default defineConfig({
         namespace: 'lete114/chrome-translate',
         match: ['*://*/*'],
       },
-    }),
-    UnoCSS({
-      mode: 'shadow-dom',
     }),
   ],
 })
