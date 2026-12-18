@@ -522,21 +522,42 @@ describe('ui interactions', () => {
     const main = q<HTMLElement>('.ct-main')
     const sidebar = q('.ct-sidebar')
     expect(getComputedStyle(main).overscrollBehavior).toBe('contain')
+    await waitFor(() => main.scrollHeight > main.clientHeight)
+    expect(main.scrollHeight).toBeGreaterThan(main.clientHeight)
     const session = cdp() as unknown as CDPSession
-    const wheelAt = async (x: number, y: number, deltaY: number): Promise<void> => {
+    const wheel = async (x: number, y: number, deltaY: number): Promise<void> => {
       await session.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY })
+    }
+    const wheelAt = async (x: number, y: number, deltaY: number): Promise<void> => {
+      await wheel(x, y, deltaY)
       await wait(60)
+    }
+    const wheelUntil = async (
+      x: number,
+      y: number,
+      deltaY: number,
+      check: () => boolean,
+      timeout = 2000,
+    ): Promise<void> => {
+      const start = Date.now()
+      do {
+        await wheel(x, y, deltaY)
+        await wait(60)
+      } while (!check() && Date.now() - start < timeout)
     }
     const mainRect = main.getBoundingClientRect()
     const sidebarRect = sidebar.getBoundingClientRect()
 
-    await wheelAt(mainRect.left + 80, mainRect.top + 120, 400)
+    await wheelUntil(mainRect.left + 80, mainRect.top + 120, 400, () => main.scrollTop > 0)
     expect(main.scrollTop).toBeGreaterThan(0)
     expect(window.scrollY).toBe(0)
 
-    for (let i = 0; i < 8; i++) {
-      await wheelAt(mainRect.left + 80, mainRect.top + 120, 500)
-    }
+    await wheelUntil(
+      mainRect.left + 80,
+      mainRect.top + 120,
+      500,
+      () => main.scrollTop + main.clientHeight >= main.scrollHeight - 1,
+    )
     expect(main.scrollTop + main.clientHeight).toBeGreaterThanOrEqual(main.scrollHeight - 1)
     expect(window.scrollY).toBe(0)
 
