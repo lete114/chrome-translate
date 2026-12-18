@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         chrome-translate
 // @namespace    lete114/chrome-translate
-// @version      0.0.4
+// @version      0.0.5
 // @author       Lete114 <me@imlete.cn>
 // @license      MIT
 // @icon         https://github.com/lete114/chrome-translate/blob/main/src/assets/logo.svg?raw=true
@@ -9,8 +9,11 @@
 // @homepageURL  https://github.com/lete114/chrome-translate#readme
 // @source       https://github.com/lete114/chrome-translate.git
 // @supportURL   https://github.com/lete114/chrome-translate/issues
+// @downloadURL  https://github.com/lete114/chrome-translate/releases/latest/download/chrome-translate.user.js
+// @updateURL    https://github.com/lete114/chrome-translate/releases/latest/download/chrome-translate.meta.js
 // @match        *://*/*
 // @grant        GM_getValue
+// @grant        GM_setClipboard
 // @grant        GM_setValue
 // @grant        GM_xmlhttpRequest
 // ==/UserScript==
@@ -18,952 +21,154 @@
 (function () {
   'use strict';
 
-  var _GM_getValue = (() => typeof GM_getValue != "undefined" ? GM_getValue : void 0)();
-  var _GM_setValue = (() => typeof GM_setValue != "undefined" ? GM_setValue : void 0)();
-  var _GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
-  /**
-   * @license
-   * Copyright 2019 Google LLC
-   * SPDX-License-Identifier: BSD-3-Clause
-   */
-  const t$2 = globalThis, e$4 = t$2.ShadowRoot && (void 0 === t$2.ShadyCSS || t$2.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, s$2 = Symbol(), o$5 = new WeakMap();
-  let n$3 = class n {
-    constructor(t2, e2, o2) {
-      if (this._$cssResult$ = true, o2 !== s$2) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
-      this.cssText = t2, this.t = e2;
+  function clampPercent(value) {
+    if (!Number.isFinite(value)) {
+      return 0;
     }
-    get styleSheet() {
-      let t2 = this.o;
-      const s2 = this.t;
-      if (e$4 && void 0 === t2) {
-        const e2 = void 0 !== s2 && 1 === s2.length;
-        e2 && (t2 = o$5.get(s2)), void 0 === t2 && ((this.o = t2 = new CSSStyleSheet()).replaceSync(this.cssText), e2 && o$5.set(s2, t2));
-      }
-      return t2;
-    }
-    toString() {
-      return this.cssText;
-    }
-  };
-  const r$4 = (t2) => new n$3("string" == typeof t2 ? t2 : t2 + "", void 0, s$2), i$3 = (t2, ...e2) => {
-    const o2 = 1 === t2.length ? t2[0] : e2.reduce(((e3, s2, o3) => e3 + ((t3) => {
-      if (true === t3._$cssResult$) return t3.cssText;
-      if ("number" == typeof t3) return t3;
-      throw Error("Value passed to 'css' function must be a 'css' function result: " + t3 + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
-    })(s2) + t2[o3 + 1]), t2[0]);
-    return new n$3(o2, t2, s$2);
-  }, S$1 = (s2, o2) => {
-    if (e$4) s2.adoptedStyleSheets = o2.map(((t2) => t2 instanceof CSSStyleSheet ? t2 : t2.styleSheet));
-    else for (const e2 of o2) {
-      const o3 = document.createElement("style"), n3 = t$2.litNonce;
-      void 0 !== n3 && o3.setAttribute("nonce", n3), o3.textContent = e2.cssText, s2.appendChild(o3);
-    }
-  }, c$2 = e$4 ? (t2) => t2 : (t2) => t2 instanceof CSSStyleSheet ? ((t3) => {
-    let e2 = "";
-    for (const s2 of t3.cssRules) e2 += s2.cssText;
-    return r$4(e2);
-  })(t2) : t2;
-  /**
-   * @license
-   * Copyright 2017 Google LLC
-   * SPDX-License-Identifier: BSD-3-Clause
-   */
-  const { is: i$2, defineProperty: e$3, getOwnPropertyDescriptor: h$1, getOwnPropertyNames: r$3, getOwnPropertySymbols: o$4, getPrototypeOf: n$2 } = Object, a$1 = globalThis, c$1 = a$1.trustedTypes, l$1 = c$1 ? c$1.emptyScript : "", p$1 = a$1.reactiveElementPolyfillSupport, d$1 = (t2, s2) => t2, u$1 = { toAttribute(t2, s2) {
-    switch (s2) {
-      case Boolean:
-        t2 = t2 ? l$1 : null;
-        break;
-      case Object:
-      case Array:
-        t2 = null == t2 ? t2 : JSON.stringify(t2);
-    }
-    return t2;
-  }, fromAttribute(t2, s2) {
-    let i2 = t2;
-    switch (s2) {
-      case Boolean:
-        i2 = null !== t2;
-        break;
-      case Number:
-        i2 = null === t2 ? null : Number(t2);
-        break;
-      case Object:
-      case Array:
-        try {
-          i2 = JSON.parse(t2);
-        } catch (t3) {
-          i2 = null;
-        }
-    }
-    return i2;
-  } }, f$1 = (t2, s2) => !i$2(t2, s2), b$1 = { attribute: true, type: String, converter: u$1, reflect: false, useDefault: false, hasChanged: f$1 };
-  Symbol.metadata ??= Symbol("metadata"), a$1.litPropertyMetadata ??= new WeakMap();
-  let y$1 = class y extends HTMLElement {
-    static addInitializer(t2) {
-      this._$Ei(), (this.l ??= []).push(t2);
-    }
-    static get observedAttributes() {
-      return this.finalize(), this._$Eh && [...this._$Eh.keys()];
-    }
-    static createProperty(t2, s2 = b$1) {
-      if (s2.state && (s2.attribute = false), this._$Ei(), this.prototype.hasOwnProperty(t2) && ((s2 = Object.create(s2)).wrapped = true), this.elementProperties.set(t2, s2), !s2.noAccessor) {
-        const i2 = Symbol(), h2 = this.getPropertyDescriptor(t2, i2, s2);
-        void 0 !== h2 && e$3(this.prototype, t2, h2);
-      }
-    }
-    static getPropertyDescriptor(t2, s2, i2) {
-      const { get: e2, set: r2 } = h$1(this.prototype, t2) ?? { get() {
-        return this[s2];
-      }, set(t3) {
-        this[s2] = t3;
-      } };
-      return { get: e2, set(s3) {
-        const h2 = e2?.call(this);
-        r2?.call(this, s3), this.requestUpdate(t2, h2, i2);
-      }, configurable: true, enumerable: true };
-    }
-    static getPropertyOptions(t2) {
-      return this.elementProperties.get(t2) ?? b$1;
-    }
-    static _$Ei() {
-      if (this.hasOwnProperty(d$1("elementProperties"))) return;
-      const t2 = n$2(this);
-      t2.finalize(), void 0 !== t2.l && (this.l = [...t2.l]), this.elementProperties = new Map(t2.elementProperties);
-    }
-    static finalize() {
-      if (this.hasOwnProperty(d$1("finalized"))) return;
-      if (this.finalized = true, this._$Ei(), this.hasOwnProperty(d$1("properties"))) {
-        const t3 = this.properties, s2 = [...r$3(t3), ...o$4(t3)];
-        for (const i2 of s2) this.createProperty(i2, t3[i2]);
-      }
-      const t2 = this[Symbol.metadata];
-      if (null !== t2) {
-        const s2 = litPropertyMetadata.get(t2);
-        if (void 0 !== s2) for (const [t3, i2] of s2) this.elementProperties.set(t3, i2);
-      }
-      this._$Eh = new Map();
-      for (const [t3, s2] of this.elementProperties) {
-        const i2 = this._$Eu(t3, s2);
-        void 0 !== i2 && this._$Eh.set(i2, t3);
-      }
-      this.elementStyles = this.finalizeStyles(this.styles);
-    }
-    static finalizeStyles(s2) {
-      const i2 = [];
-      if (Array.isArray(s2)) {
-        const e2 = new Set(s2.flat(1 / 0).reverse());
-        for (const s3 of e2) i2.unshift(c$2(s3));
-      } else void 0 !== s2 && i2.push(c$2(s2));
-      return i2;
-    }
-    static _$Eu(t2, s2) {
-      const i2 = s2.attribute;
-      return false === i2 ? void 0 : "string" == typeof i2 ? i2 : "string" == typeof t2 ? t2.toLowerCase() : void 0;
-    }
+    return Math.max(0, Math.min(100, Math.round(value)));
+  }
+  class DownloadManager {
     constructor() {
-      super(), this._$Ep = void 0, this.isUpdatePending = false, this.hasUpdated = false, this._$Em = null, this._$Ev();
+      this.tasks = new Map();
+      this.listeners = new Set();
     }
-    _$Ev() {
-      this._$ES = new Promise(((t2) => this.enableUpdating = t2)), this._$AL = new Map(), this._$E_(), this.requestUpdate(), this.constructor.l?.forEach(((t2) => t2(this)));
+    subscribe(listener) {
+      this.listeners.add(listener);
+      return () => this.listeners.delete(listener);
     }
-    addController(t2) {
-      (this._$EO ??= new Set()).add(t2), void 0 !== this.renderRoot && this.isConnected && t2.hostConnected?.();
-    }
-    removeController(t2) {
-      this._$EO?.delete(t2);
-    }
-    _$E_() {
-      const t2 = new Map(), s2 = this.constructor.elementProperties;
-      for (const i2 of s2.keys()) this.hasOwnProperty(i2) && (t2.set(i2, this[i2]), delete this[i2]);
-      t2.size > 0 && (this._$Ep = t2);
-    }
-    createRenderRoot() {
-      const t2 = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
-      return S$1(t2, this.constructor.elementStyles), t2;
-    }
-    connectedCallback() {
-      this.renderRoot ??= this.createRenderRoot(), this.enableUpdating(true), this._$EO?.forEach(((t2) => t2.hostConnected?.()));
-    }
-    enableUpdating(t2) {
-    }
-    disconnectedCallback() {
-      this._$EO?.forEach(((t2) => t2.hostDisconnected?.()));
-    }
-    attributeChangedCallback(t2, s2, i2) {
-      this._$AK(t2, i2);
-    }
-    _$ET(t2, s2) {
-      const i2 = this.constructor.elementProperties.get(t2), e2 = this.constructor._$Eu(t2, i2);
-      if (void 0 !== e2 && true === i2.reflect) {
-        const h2 = (void 0 !== i2.converter?.toAttribute ? i2.converter : u$1).toAttribute(s2, i2.type);
-        this._$Em = t2, null == h2 ? this.removeAttribute(e2) : this.setAttribute(e2, h2), this._$Em = null;
+    emit() {
+      for (const listener of this.listeners) {
+        listener();
       }
     }
-    _$AK(t2, s2) {
-      const i2 = this.constructor, e2 = i2._$Eh.get(t2);
-      if (void 0 !== e2 && this._$Em !== e2) {
-        const t3 = i2.getPropertyOptions(e2), h2 = "function" == typeof t3.converter ? { fromAttribute: t3.converter } : void 0 !== t3.converter?.fromAttribute ? t3.converter : u$1;
-        this._$Em = e2;
-        const r2 = h2.fromAttribute(s2, t3.type);
-        this[e2] = r2 ?? this._$Ej?.get(e2) ?? r2, this._$Em = null;
-      }
+    getTasks() {
+      return Array.from(this.tasks.values()).sort((a, b) => b.updatedAt - a.updatedAt).map((task) => ({ ...task }));
     }
-    requestUpdate(t2, s2, i2) {
-      if (void 0 !== t2) {
-        const e2 = this.constructor, h2 = this[t2];
-        if (i2 ??= e2.getPropertyOptions(t2), !((i2.hasChanged ?? f$1)(h2, s2) || i2.useDefault && i2.reflect && h2 === this._$Ej?.get(t2) && !this.hasAttribute(e2._$Eu(t2, i2)))) return;
-        this.C(t2, s2, i2);
-      }
-      false === this.isUpdatePending && (this._$ES = this._$EP());
+    getTask(id) {
+      const task = this.tasks.get(id);
+      return task ? { ...task } : void 0;
     }
-    C(t2, s2, { useDefault: i2, reflect: e2, wrapped: h2 }, r2) {
-      i2 && !(this._$Ej ??= new Map()).has(t2) && (this._$Ej.set(t2, r2 ?? s2 ?? this[t2]), true !== h2 || void 0 !== r2) || (this._$AL.has(t2) || (this.hasUpdated || i2 || (s2 = void 0), this._$AL.set(t2, s2)), true === e2 && this._$Em !== t2 && (this._$Eq ??= new Set()).add(t2));
-    }
-    async _$EP() {
-      this.isUpdatePending = true;
-      try {
-        await this._$ES;
-      } catch (t3) {
-        Promise.reject(t3);
-      }
-      const t2 = this.scheduleUpdate();
-      return null != t2 && await t2, !this.isUpdatePending;
-    }
-    scheduleUpdate() {
-      return this.performUpdate();
-    }
-    performUpdate() {
-      if (!this.isUpdatePending) return;
-      if (!this.hasUpdated) {
-        if (this.renderRoot ??= this.createRenderRoot(), this._$Ep) {
-          for (const [t4, s3] of this._$Ep) this[t4] = s3;
-          this._$Ep = void 0;
-        }
-        const t3 = this.constructor.elementProperties;
-        if (t3.size > 0) for (const [s3, i2] of t3) {
-          const { wrapped: t4 } = i2, e2 = this[s3];
-          true !== t4 || this._$AL.has(s3) || void 0 === e2 || this.C(s3, void 0, i2, e2);
-        }
-      }
-      let t2 = false;
-      const s2 = this._$AL;
-      try {
-        t2 = this.shouldUpdate(s2), t2 ? (this.willUpdate(s2), this._$EO?.forEach(((t3) => t3.hostUpdate?.())), this.update(s2)) : this._$EM();
-      } catch (s3) {
-        throw t2 = false, this._$EM(), s3;
-      }
-      t2 && this._$AE(s2);
-    }
-    willUpdate(t2) {
-    }
-    _$AE(t2) {
-      this._$EO?.forEach(((t3) => t3.hostUpdated?.())), this.hasUpdated || (this.hasUpdated = true, this.firstUpdated(t2)), this.updated(t2);
-    }
-    _$EM() {
-      this._$AL = new Map(), this.isUpdatePending = false;
-    }
-    get updateComplete() {
-      return this.getUpdateComplete();
-    }
-    getUpdateComplete() {
-      return this._$ES;
-    }
-    shouldUpdate(t2) {
-      return true;
-    }
-    update(t2) {
-      this._$Eq &&= this._$Eq.forEach(((t3) => this._$ET(t3, this[t3]))), this._$EM();
-    }
-    updated(t2) {
-    }
-    firstUpdated(t2) {
-    }
-  };
-  y$1.elementStyles = [], y$1.shadowRootOptions = { mode: "open" }, y$1[d$1("elementProperties")] = new Map(), y$1[d$1("finalized")] = new Map(), p$1?.({ ReactiveElement: y$1 }), (a$1.reactiveElementVersions ??= []).push("2.1.1");
-  /**
-   * @license
-   * Copyright 2017 Google LLC
-   * SPDX-License-Identifier: BSD-3-Clause
-   */
-  const t$1 = globalThis, i$1 = t$1.trustedTypes, s$1 = i$1 ? i$1.createPolicy("lit-html", { createHTML: (t2) => t2 }) : void 0, e$2 = "$lit$", h = `lit$${Math.random().toFixed(9).slice(2)}$`, o$3 = "?" + h, n$1 = `<${o$3}>`, r$2 = document, l = () => r$2.createComment(""), c = (t2) => null === t2 || "object" != typeof t2 && "function" != typeof t2, a = Array.isArray, u = (t2) => a(t2) || "function" == typeof t2?.[Symbol.iterator], d = "[ 	\n\f\r]", f = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, v = /-->/g, _ = />/g, m = RegExp(`>|${d}(?:([^\\s"'>=/]+)(${d}*=${d}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), p = /'/g, g = /"/g, $ = /^(?:script|style|textarea|title)$/i, y2 = (t2) => (i2, ...s2) => ({ _$litType$: t2, strings: i2, values: s2 }), x = y2(1), b = y2(2), T = Symbol.for("lit-noChange"), E = Symbol.for("lit-nothing"), A = new WeakMap(), C = r$2.createTreeWalker(r$2, 129);
-  function P(t2, i2) {
-    if (!a(t2) || !t2.hasOwnProperty("raw")) throw Error("invalid template strings array");
-    return void 0 !== s$1 ? s$1.createHTML(i2) : i2;
-  }
-  const V = (t2, i2) => {
-    const s2 = t2.length - 1, o2 = [];
-    let r2, l2 = 2 === i2 ? "<svg>" : 3 === i2 ? "<math>" : "", c2 = f;
-    for (let i3 = 0; i3 < s2; i3++) {
-      const s3 = t2[i3];
-      let a2, u2, d2 = -1, y3 = 0;
-      for (; y3 < s3.length && (c2.lastIndex = y3, u2 = c2.exec(s3), null !== u2); ) y3 = c2.lastIndex, c2 === f ? "!--" === u2[1] ? c2 = v : void 0 !== u2[1] ? c2 = _ : void 0 !== u2[2] ? ($.test(u2[2]) && (r2 = RegExp("</" + u2[2], "g")), c2 = m) : void 0 !== u2[3] && (c2 = m) : c2 === m ? ">" === u2[0] ? (c2 = r2 ?? f, d2 = -1) : void 0 === u2[1] ? d2 = -2 : (d2 = c2.lastIndex - u2[2].length, a2 = u2[1], c2 = void 0 === u2[3] ? m : '"' === u2[3] ? g : p) : c2 === g || c2 === p ? c2 = m : c2 === v || c2 === _ ? c2 = f : (c2 = m, r2 = void 0);
-      const x2 = c2 === m && t2[i3 + 1].startsWith("/>") ? " " : "";
-      l2 += c2 === f ? s3 + n$1 : d2 >= 0 ? (o2.push(a2), s3.slice(0, d2) + e$2 + s3.slice(d2) + h + x2) : s3 + h + (-2 === d2 ? i3 : x2);
-    }
-    return [P(t2, l2 + (t2[s2] || "<?>") + (2 === i2 ? "</svg>" : 3 === i2 ? "</math>" : "")), o2];
-  };
-  class N {
-    constructor({ strings: t2, _$litType$: s2 }, n3) {
-      let r2;
-      this.parts = [];
-      let c2 = 0, a2 = 0;
-      const u2 = t2.length - 1, d2 = this.parts, [f2, v2] = V(t2, s2);
-      if (this.el = N.createElement(f2, n3), C.currentNode = this.el.content, 2 === s2 || 3 === s2) {
-        const t3 = this.el.content.firstChild;
-        t3.replaceWith(...t3.childNodes);
-      }
-      for (; null !== (r2 = C.nextNode()) && d2.length < u2; ) {
-        if (1 === r2.nodeType) {
-          if (r2.hasAttributes()) for (const t3 of r2.getAttributeNames()) if (t3.endsWith(e$2)) {
-            const i2 = v2[a2++], s3 = r2.getAttribute(t3).split(h), e2 = /([.?@])?(.*)/.exec(i2);
-            d2.push({ type: 1, index: c2, name: e2[2], strings: s3, ctor: "." === e2[1] ? H : "?" === e2[1] ? I : "@" === e2[1] ? L : k }), r2.removeAttribute(t3);
-          } else t3.startsWith(h) && (d2.push({ type: 6, index: c2 }), r2.removeAttribute(t3));
-          if ($.test(r2.tagName)) {
-            const t3 = r2.textContent.split(h), s3 = t3.length - 1;
-            if (s3 > 0) {
-              r2.textContent = i$1 ? i$1.emptyScript : "";
-              for (let i2 = 0; i2 < s3; i2++) r2.append(t3[i2], l()), C.nextNode(), d2.push({ type: 2, index: ++c2 });
-              r2.append(t3[s3], l());
-            }
-          }
-        } else if (8 === r2.nodeType) if (r2.data === o$3) d2.push({ type: 2, index: c2 });
-        else {
-          let t3 = -1;
-          for (; -1 !== (t3 = r2.data.indexOf(h, t3 + 1)); ) d2.push({ type: 7, index: c2 }), t3 += h.length - 1;
-        }
-        c2++;
-      }
-    }
-    static createElement(t2, i2) {
-      const s2 = r$2.createElement("template");
-      return s2.innerHTML = t2, s2;
-    }
-  }
-  function S(t2, i2, s2 = t2, e2) {
-    if (i2 === T) return i2;
-    let h2 = void 0 !== e2 ? s2._$Co?.[e2] : s2._$Cl;
-    const o2 = c(i2) ? void 0 : i2._$litDirective$;
-    return h2?.constructor !== o2 && (h2?._$AO?.(false), void 0 === o2 ? h2 = void 0 : (h2 = new o2(t2), h2._$AT(t2, s2, e2)), void 0 !== e2 ? (s2._$Co ??= [])[e2] = h2 : s2._$Cl = h2), void 0 !== h2 && (i2 = S(t2, h2._$AS(t2, i2.values), h2, e2)), i2;
-  }
-  class M {
-    constructor(t2, i2) {
-      this._$AV = [], this._$AN = void 0, this._$AD = t2, this._$AM = i2;
-    }
-    get parentNode() {
-      return this._$AM.parentNode;
-    }
-    get _$AU() {
-      return this._$AM._$AU;
-    }
-    u(t2) {
-      const { el: { content: i2 }, parts: s2 } = this._$AD, e2 = (t2?.creationScope ?? r$2).importNode(i2, true);
-      C.currentNode = e2;
-      let h2 = C.nextNode(), o2 = 0, n3 = 0, l2 = s2[0];
-      for (; void 0 !== l2; ) {
-        if (o2 === l2.index) {
-          let i3;
-          2 === l2.type ? i3 = new R(h2, h2.nextSibling, this, t2) : 1 === l2.type ? i3 = new l2.ctor(h2, l2.name, l2.strings, this, t2) : 6 === l2.type && (i3 = new z(h2, this, t2)), this._$AV.push(i3), l2 = s2[++n3];
-        }
-        o2 !== l2?.index && (h2 = C.nextNode(), o2++);
-      }
-      return C.currentNode = r$2, e2;
-    }
-    p(t2) {
-      let i2 = 0;
-      for (const s2 of this._$AV) void 0 !== s2 && (void 0 !== s2.strings ? (s2._$AI(t2, s2, i2), i2 += s2.strings.length - 2) : s2._$AI(t2[i2])), i2++;
-    }
-  }
-  class R {
-    get _$AU() {
-      return this._$AM?._$AU ?? this._$Cv;
-    }
-    constructor(t2, i2, s2, e2) {
-      this.type = 2, this._$AH = E, this._$AN = void 0, this._$AA = t2, this._$AB = i2, this._$AM = s2, this.options = e2, this._$Cv = e2?.isConnected ?? true;
-    }
-    get parentNode() {
-      let t2 = this._$AA.parentNode;
-      const i2 = this._$AM;
-      return void 0 !== i2 && 11 === t2?.nodeType && (t2 = i2.parentNode), t2;
-    }
-    get startNode() {
-      return this._$AA;
-    }
-    get endNode() {
-      return this._$AB;
-    }
-    _$AI(t2, i2 = this) {
-      t2 = S(this, t2, i2), c(t2) ? t2 === E || null == t2 || "" === t2 ? (this._$AH !== E && this._$AR(), this._$AH = E) : t2 !== this._$AH && t2 !== T && this._(t2) : void 0 !== t2._$litType$ ? this.$(t2) : void 0 !== t2.nodeType ? this.T(t2) : u(t2) ? this.k(t2) : this._(t2);
-    }
-    O(t2) {
-      return this._$AA.parentNode.insertBefore(t2, this._$AB);
-    }
-    T(t2) {
-      this._$AH !== t2 && (this._$AR(), this._$AH = this.O(t2));
-    }
-    _(t2) {
-      this._$AH !== E && c(this._$AH) ? this._$AA.nextSibling.data = t2 : this.T(r$2.createTextNode(t2)), this._$AH = t2;
-    }
-    $(t2) {
-      const { values: i2, _$litType$: s2 } = t2, e2 = "number" == typeof s2 ? this._$AC(t2) : (void 0 === s2.el && (s2.el = N.createElement(P(s2.h, s2.h[0]), this.options)), s2);
-      if (this._$AH?._$AD === e2) this._$AH.p(i2);
-      else {
-        const t3 = new M(e2, this), s3 = t3.u(this.options);
-        t3.p(i2), this.T(s3), this._$AH = t3;
-      }
-    }
-    _$AC(t2) {
-      let i2 = A.get(t2.strings);
-      return void 0 === i2 && A.set(t2.strings, i2 = new N(t2)), i2;
-    }
-    k(t2) {
-      a(this._$AH) || (this._$AH = [], this._$AR());
-      const i2 = this._$AH;
-      let s2, e2 = 0;
-      for (const h2 of t2) e2 === i2.length ? i2.push(s2 = new R(this.O(l()), this.O(l()), this, this.options)) : s2 = i2[e2], s2._$AI(h2), e2++;
-      e2 < i2.length && (this._$AR(s2 && s2._$AB.nextSibling, e2), i2.length = e2);
-    }
-    _$AR(t2 = this._$AA.nextSibling, i2) {
-      for (this._$AP?.(false, true, i2); t2 !== this._$AB; ) {
-        const i3 = t2.nextSibling;
-        t2.remove(), t2 = i3;
-      }
-    }
-    setConnected(t2) {
-      void 0 === this._$AM && (this._$Cv = t2, this._$AP?.(t2));
-    }
-  }
-  class k {
-    get tagName() {
-      return this.element.tagName;
-    }
-    get _$AU() {
-      return this._$AM._$AU;
-    }
-    constructor(t2, i2, s2, e2, h2) {
-      this.type = 1, this._$AH = E, this._$AN = void 0, this.element = t2, this.name = i2, this._$AM = e2, this.options = h2, s2.length > 2 || "" !== s2[0] || "" !== s2[1] ? (this._$AH = Array(s2.length - 1).fill(new String()), this.strings = s2) : this._$AH = E;
-    }
-    _$AI(t2, i2 = this, s2, e2) {
-      const h2 = this.strings;
-      let o2 = false;
-      if (void 0 === h2) t2 = S(this, t2, i2, 0), o2 = !c(t2) || t2 !== this._$AH && t2 !== T, o2 && (this._$AH = t2);
-      else {
-        const e3 = t2;
-        let n3, r2;
-        for (t2 = h2[0], n3 = 0; n3 < h2.length - 1; n3++) r2 = S(this, e3[s2 + n3], i2, n3), r2 === T && (r2 = this._$AH[n3]), o2 ||= !c(r2) || r2 !== this._$AH[n3], r2 === E ? t2 = E : t2 !== E && (t2 += (r2 ?? "") + h2[n3 + 1]), this._$AH[n3] = r2;
-      }
-      o2 && !e2 && this.j(t2);
-    }
-    j(t2) {
-      t2 === E ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, t2 ?? "");
-    }
-  }
-  class H extends k {
-    constructor() {
-      super(...arguments), this.type = 3;
-    }
-    j(t2) {
-      this.element[this.name] = t2 === E ? void 0 : t2;
-    }
-  }
-  class I extends k {
-    constructor() {
-      super(...arguments), this.type = 4;
-    }
-    j(t2) {
-      this.element.toggleAttribute(this.name, !!t2 && t2 !== E);
-    }
-  }
-  class L extends k {
-    constructor(t2, i2, s2, e2, h2) {
-      super(t2, i2, s2, e2, h2), this.type = 5;
-    }
-    _$AI(t2, i2 = this) {
-      if ((t2 = S(this, t2, i2, 0) ?? E) === T) return;
-      const s2 = this._$AH, e2 = t2 === E && s2 !== E || t2.capture !== s2.capture || t2.once !== s2.once || t2.passive !== s2.passive, h2 = t2 !== E && (s2 === E || e2);
-      e2 && this.element.removeEventListener(this.name, this, s2), h2 && this.element.addEventListener(this.name, this, t2), this._$AH = t2;
-    }
-    handleEvent(t2) {
-      "function" == typeof this._$AH ? this._$AH.call(this.options?.host ?? this.element, t2) : this._$AH.handleEvent(t2);
-    }
-  }
-  class z {
-    constructor(t2, i2, s2) {
-      this.element = t2, this.type = 6, this._$AN = void 0, this._$AM = i2, this.options = s2;
-    }
-    get _$AU() {
-      return this._$AM._$AU;
-    }
-    _$AI(t2) {
-      S(this, t2);
-    }
-  }
-  const j = t$1.litHtmlPolyfillSupport;
-  j?.(N, R), (t$1.litHtmlVersions ??= []).push("3.3.1");
-  const B = (t2, i2, s2) => {
-    const e2 = s2?.renderBefore ?? i2;
-    let h2 = e2._$litPart$;
-    if (void 0 === h2) {
-      const t3 = s2?.renderBefore ?? null;
-      e2._$litPart$ = h2 = new R(i2.insertBefore(l(), t3), t3, void 0, s2 ?? {});
-    }
-    return h2._$AI(t2), h2;
-  };
-  /**
-   * @license
-   * Copyright 2017 Google LLC
-   * SPDX-License-Identifier: BSD-3-Clause
-   */
-  const s = globalThis;
-  class i extends y$1 {
-    constructor() {
-      super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
-    }
-    createRenderRoot() {
-      const t2 = super.createRenderRoot();
-      return this.renderOptions.renderBefore ??= t2.firstChild, t2;
-    }
-    update(t2) {
-      const r2 = this.render();
-      this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(t2), this._$Do = B(r2, this.renderRoot, this.renderOptions);
-    }
-    connectedCallback() {
-      super.connectedCallback(), this._$Do?.setConnected(true);
-    }
-    disconnectedCallback() {
-      super.disconnectedCallback(), this._$Do?.setConnected(false);
-    }
-    render() {
-      return T;
-    }
-  }
-  i._$litElement$ = true, i["finalized"] = true, s.litElementHydrateSupport?.({ LitElement: i });
-  const o$2 = s.litElementPolyfillSupport;
-  o$2?.({ LitElement: i });
-  (s.litElementVersions ??= []).push("4.2.1");
-  /**
-   * @license
-   * Copyright 2017 Google LLC
-   * SPDX-License-Identifier: BSD-3-Clause
-   */
-  const t = (t2) => (e2, o2) => {
-    void 0 !== o2 ? o2.addInitializer((() => {
-      customElements.define(t2, e2);
-    })) : customElements.define(t2, e2);
-  };
-  /**
-   * @license
-   * Copyright 2017 Google LLC
-   * SPDX-License-Identifier: BSD-3-Clause
-   */
-  const o$1 = { attribute: true, type: String, converter: u$1, reflect: false, hasChanged: f$1 }, r$1 = (t2 = o$1, e2, r2) => {
-    const { kind: n3, metadata: i2 } = r2;
-    let s2 = globalThis.litPropertyMetadata.get(i2);
-    if (void 0 === s2 && globalThis.litPropertyMetadata.set(i2, s2 = new Map()), "setter" === n3 && ((t2 = Object.create(t2)).wrapped = true), s2.set(r2.name, t2), "accessor" === n3) {
-      const { name: o2 } = r2;
-      return { set(r3) {
-        const n4 = e2.get.call(this);
-        e2.set.call(this, r3), this.requestUpdate(o2, n4, t2);
-      }, init(e3) {
-        return void 0 !== e3 && this.C(o2, void 0, t2, e3), e3;
-      } };
-    }
-    if ("setter" === n3) {
-      const { name: o2 } = r2;
-      return function(r3) {
-        const n4 = this[o2];
-        e2.call(this, r3), this.requestUpdate(o2, n4, t2);
+    start(id, meta) {
+      const task = {
+        id,
+        type: meta.type,
+        from: meta.from,
+        to: meta.to,
+        percent: 0,
+        status: "downloading",
+        updatedAt: Date.now()
       };
-    }
-    throw Error("Unsupported decorator location: " + n3);
-  };
-  function n2(t2) {
-    return (e2, o2) => "object" == typeof o2 ? r$1(t2, e2, o2) : ((t3, e3, o3) => {
-      const r2 = e3.hasOwnProperty(o3);
-      return e3.constructor.createProperty(o3, t3), r2 ? Object.getOwnPropertyDescriptor(e3, o3) : void 0;
-    })(t2, e2, o2);
-  }
-  /**
-   * @license
-   * Copyright 2017 Google LLC
-   * SPDX-License-Identifier: BSD-3-Clause
-   */
-  function r(r2) {
-    return n2({ ...r2, state: true, attribute: false });
-  }
-  /**
-   * @license
-   * Copyright 2017 Google LLC
-   * SPDX-License-Identifier: BSD-3-Clause
-   */
-  const e$1 = (e2, t2, c2) => (c2.configurable = true, c2.enumerable = true, Reflect.decorate && "object" != typeof t2 && Object.defineProperty(e2, t2, c2), c2);
-  /**
-   * @license
-   * Copyright 2017 Google LLC
-   * SPDX-License-Identifier: BSD-3-Clause
-   */
-  function e(e2, r2) {
-    return (n3, s2, i2) => {
-      const o2 = (t2) => t2.renderRoot?.querySelector(e2) ?? null;
-      return e$1(n3, s2, { get() {
-        return o2(this);
-      } });
-    };
-  }
-  const padStart = (param) => param.toString().padStart(2, "0");
-  const oneDigit = (param) => param.startsWith("0") ? param.slice(-1) : param;
-  function tinyDateFormat(format = "HH:mm:ss", timestamp = Date.now()) {
-    const date = new Date(timestamp);
-    const year = date.getFullYear().toString();
-    const month = padStart(date.getMonth() + 1);
-    const day = padStart(date.getDate());
-    const week = date.getDay();
-    const hours = date.getHours();
-    const hours12 = hours % 12 || 12;
-    const minutes = padStart(date.getMinutes());
-    const seconds = padStart(date.getSeconds());
-    const replacements = {
-      YY: year.slice(-2),
-      YYYY: year,
-      M: oneDigit(month),
-      MM: month,
-      MMM: date.toLocaleString("default", { month: "short" }),
-      MMMM: date.toLocaleString("default", { month: "long" }),
-      D: oneDigit(day),
-      DD: day,
-      d: week ? week : 7,
-      H: hours,
-      HH: padStart(hours),
-      h: hours12,
-      hh: padStart(hours12),
-      m: oneDigit(minutes),
-      mm: minutes,
-      s: oneDigit(seconds),
-      ss: seconds
-    };
-    const reg = /YY(?:YY)?|M{1,4}|D{1,2}|d|H{1,2}|h{1,2}|m{1,2}|s{1,2}/g;
-    return format.replace(reg, (match) => replacements[match]);
-  }
-  const MAX_LOGS = 500;
-  const logs = [];
-  let nextId = 0;
-  function add(level, message) {
-    logs.push({
-      id: nextId++,
-      timestamp: Date.now(),
-      level,
-      message,
-      formattedTime: tinyDateFormat()
-    });
-    if (logs.length > MAX_LOGS) {
-      logs.shift();
-    }
-  }
-  const logger = {
-    info: (msg) => add("info", msg),
-    warn: (msg) => add("warn", msg),
-    error: (msg) => add("error", msg),
-    getAll: () => logs,
-    clear: () => {
-      logs.length = 0;
-      nextId = 0;
-    }
-  };
-  class OpenAITranslator {
-    constructor() {
-      this.useDeveloperRole = true;
-    }
-    updateConfig(config) {
-      Object.assign(this.config ??= {}, config);
-    }
-    get ready() {
-      return (this.config?.apiKey?.length ?? 0) > 0;
-    }
-    async translate(options) {
-      const { text, from, to } = options;
-      const role = this.useDeveloperRole ? "developer" : "system";
-      logger.info(`OpenAI translate (${role}): ${text.slice(0, 40)}...`);
-      try {
-        return await this.sendRequest(role, text, from, to);
-      } catch (err) {
-        if (this.useDeveloperRole && err instanceof Error && err.message.includes("400")) {
-          logger.warn("OpenAI 400 error, retrying with system role");
-          this.useDeveloperRole = false;
-          return await this.sendRequest("system", text, from, to);
-        }
-        const msg = err instanceof Error ? err.message : String(err);
-        logger.error(`OpenAI translate error: ${msg}`);
-        throw err;
-      }
-    }
-    sendRequest(role, text, from, to) {
-      return new Promise((resolve, reject) => {
-        _GM_xmlhttpRequest({
-          method: "POST",
-          url: `${this.config.baseUrl.replace(/\/+$/, "")}/chat/completions`,
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${this.config.apiKey}`
-          },
-          data: JSON.stringify({
-            model: this.config.model,
-            messages: [
-              {
-                role,
-                content: this.config.prompt.replaceAll("{from}", from).replaceAll("{to}", to)
-              },
-              {
-                role: "user",
-                content: text
-              }
-            ],
-            temperature: this.config.temperature ?? 0.3,
-            ...(this.config.maxTokens ?? 0) > 0 ? { max_tokens: this.config.maxTokens } : {}
-          }),
-          onload: (resp) => {
-            if (resp.status < 200 || resp.status >= 300) {
-              reject(new Error(`OpenAI API error ${resp.status}: ${resp.responseText}`));
-              return;
-            }
-            try {
-              const data = JSON.parse(resp.responseText);
-              const content = data.choices?.[0]?.message?.content;
-              if (content === void 0 || content === null) {
-                reject(new Error("OpenAI API returned empty response"));
-                return;
-              }
-              resolve(content.trim());
-            } catch {
-              reject(new Error("OpenAI API returned invalid JSON"));
-            }
-          },
-          onerror: () => {
-            reject(new Error("OpenAI API network error"));
+      this.tasks.set(id, task);
+      this.emit();
+      return {
+        update: (percent) => {
+          const current = this.tasks.get(id);
+          if (!current || current.status !== "downloading") {
+            return;
           }
-        });
-      });
-    }
-    async fetchModels() {
-      const url = `${this.config.baseUrl.replace(/\/+$/, "")}/models`;
-      logger.info("Fetching models...");
-      return new Promise((resolve, reject) => {
-        _GM_xmlhttpRequest({
-          method: "GET",
-          url,
-          headers: {
-            Authorization: `Bearer ${this.config.apiKey}`
-          },
-          onload: (resp) => {
-            if (resp.status < 200 || resp.status >= 300) {
-              const msg = `Failed to fetch models (${resp.status})`;
-              logger.error(msg);
-              reject(new Error(msg));
-              return;
-            }
-            try {
-              const data = JSON.parse(resp.responseText);
-              const models = (data.data ?? []).map((m2) => m2.id).sort();
-              logger.info(`Fetched ${models.length} models`);
-              resolve(models);
-            } catch {
-              const msg = "Failed to parse models response";
-              logger.error(msg);
-              reject(new Error(msg));
-            }
-          },
-          onerror: () => {
-            const msg = "Network error fetching models";
-            logger.error(msg);
-            reject(new Error(msg));
-          }
-        });
-      });
-    }
-    detectPageLanguage() {
-      return document.documentElement.lang || "en";
-    }
-  }
-  class Progress {
-    constructor(options = {}) {
-      this.progessElements = new Set();
-      this.globalBaseTitle = options.title || "Downloading...";
-      this.offset = options.offset || 24;
-      this.zIndex = options.zIndex || 1;
-    }
-    createProgressElement(options = {}) {
-      const localBaseTitle = options.title || this.globalBaseTitle;
-      const progressContainer = document.createElement("div");
-      this.progessElements.add(progressContainer);
-      Object.assign(progressContainer.style, {
-        position: "fixed",
-        bottom: "24px",
-        right: "24px",
-        width: "300px",
-        backgroundColor: "#1e1e1e",
-        borderRadius: "10px",
-        boxShadow: "0 8px 24px rgba(0, 0, 0, .8)",
-        opacity: "0",
-        transition: "all .3s ease",
-        padding: "16px 20px",
-        color: "#fff",
-        fontSize: "14px",
-        transform: "translateX(50%)"
-      });
-      const titleElement = document.createElement("div");
-      Object.assign(titleElement.style, {
-        marginBottom: "12px",
-        fontSize: "14px",
-        fontWeight: "500",
-        color: "#ccc"
-      });
-      titleElement.textContent = localBaseTitle;
-      progressContainer.appendChild(titleElement);
-      const progressBarBg = document.createElement("div");
-      Object.assign(progressBarBg.style, {
-        width: "100%",
-        height: "14px",
-        backgroundColor: "#2c2c2c",
-        borderRadius: "7px",
-        overflow: "hidden",
-        position: "relative"
-      });
-      const progressBar = document.createElement("div");
-      Object.assign(progressBar.style, {
-        height: "100%",
-        width: "0%",
-        background: "linear-gradient(90deg, #00c6ff, #0072ff)",
-        transition: "width .3s ease",
-        borderRadius: "7px 0 0 7px",
-        position: "absolute",
-        top: "0",
-        left: "0"
-      });
-      const progressText = document.createElement("div");
-      Object.assign(progressText.style, {
-        position: "absolute",
-        top: "0",
-        height: "100%",
-        lineHeight: "14px",
-        whiteSpace: "nowrap",
-        padding: "0 6px",
-        fontSize: "12px",
-        color: "#fff",
-        textShadow: "0 0 3px rgba(0,0,0,.4)",
-        transition: "left 0.3s ease, transform 0.3s ease"
-      });
-      progressBarBg.appendChild(progressBar);
-      progressBarBg.appendChild(progressText);
-      progressContainer.appendChild(progressBarBg);
-      this.setPosition(this.progessElements);
-      document.body.appendChild(progressContainer);
-      progressContainer.offsetHeight;
-      progressContainer.style.opacity = "1";
-      progressContainer.style.transform = "translateX(0)";
-      const controller = {
-        showProgress: (percent, text = null) => {
-          percent = Math.max(1, Math.min(100, percent));
-          titleElement.textContent = text || localBaseTitle || this.globalBaseTitle;
-          progressBar.style.width = `${percent}%`;
-          progressText.textContent = `${percent}%`;
-          const containerWidth = progressBarBg.clientWidth;
-          const textWidth = progressText.offsetWidth || 30;
-          if (percent < 98) {
-            const leftPos = percent / 100 * containerWidth - textWidth;
-            progressText.style.left = `${Math.max(6, leftPos)}px`;
-            progressText.style.transform = `translateX(0%)`;
-          } else {
-            progressText.style.left = "50%";
-            progressText.style.transform = "translateX(-50%)";
-          }
-          if (percent >= 100) {
-            setTimeout(() => controller.hideProgress(), 1e3);
-          }
+          current.percent = clampPercent(percent);
+          current.updatedAt = Date.now();
+          this.emit();
         },
-        hideProgress: () => {
-          progressContainer.style.opacity = "0";
-          progressContainer.style.transform = "translateX(50px)";
-          this.progessElements.delete(progressContainer);
-          this.setPosition(this.progessElements);
-          progressContainer.addEventListener(
-            "transitionend",
-            () => progressContainer.remove(),
-            { once: true }
-);
+        complete: () => {
+          const current = this.tasks.get(id);
+          if (!current || current.status !== "downloading") {
+            return;
+          }
+          current.percent = 100;
+          current.status = "done";
+          current.error = void 0;
+          current.updatedAt = Date.now();
+          this.emit();
+        },
+        fail: (error) => {
+          const current = this.tasks.get(id);
+          if (!current || current.status !== "downloading") {
+            return;
+          }
+          current.status = "error";
+          current.error = error;
+          current.updatedAt = Date.now();
+          this.emit();
         }
       };
-      controller.showProgress(1);
-      return controller;
     }
-    setPosition(elements, startIndex = 0) {
-      if (startIndex < -1) {
+    remove(id) {
+      if (this.tasks.delete(id)) {
+        this.emit();
+      }
+    }
+    clear() {
+      if (this.tasks.size === 0) {
         return;
       }
-      const els = Array.from(elements);
-      let prevOffset = 0;
-      for (let i2 = startIndex; i2 < els.length; i2++) {
-        const el = els[i2];
-        if (!el) {
-          continue;
-        }
-        const prev = els[i2 - 1];
-        if (prev) {
-          prevOffset = Number.parseInt(prev.style.bottom) + prev.offsetHeight;
-        }
-        el.style.zIndex = (this.zIndex + i2).toString();
-        el.style.bottom = `${this.offset + prevOffset}px`;
-      }
+      this.tasks.clear();
+      this.emit();
     }
   }
-  class ChromeTranslator {
-    constructor(options = {}) {
-      this.translatorCacheMap = new Map();
-      this.progress = options.progress;
-    }
-    async translate(options) {
-      const translator = await this.getTranslator({ from: options.from, to: options.to });
-      return translator.translate(options.text);
-    }
-    async createTranslator(options) {
-      const api = window.Translator;
-      if (!api) {
-        throw new Error("Translator API is not available (requires Chrome 138+)");
-      }
-      const languages = {
-        sourceLanguage: options.from,
-        targetLanguage: options.to
-      };
-      const availability = await api.availability(languages);
-      logger.info(`Chrome translator: availability=${availability} (${options.from}→${options.to})`);
-      if (availability === "unavailable") {
-        throw new Error(`Translation from ${options.from} to ${options.to} is not supported by Chrome API`);
-      }
-      if (availability === "available") {
-        return api.create(languages);
-      }
-      return api.create({
-        ...languages,
-        monitor: (monitor) => {
-          const progess = this.progress?.createProgressElement({ title: "Downloading Translator..." });
-          monitor.addEventListener("downloadprogress", (e2) => {
-            const percentage = Math.floor(e2.loaded * 100);
-            progess?.showProgress(percentage);
-          });
-        }
-      });
-    }
-    async getTranslator(options) {
-      const key = Object.values(options).join("-");
-      let translatorPromise = this.translatorCacheMap.get(key);
-      if (!translatorPromise) {
-        translatorPromise = this.createTranslator(options).catch((err) => {
-          this.translatorCacheMap.delete(key);
-          throw err;
-        });
-        this.translatorCacheMap.set(key, translatorPromise);
-      }
-      return translatorPromise;
-    }
+  const downloadManager = new DownloadManager();
+  function canonicalLanguagePair(from, to) {
+    return from <= to ? [from, to] : [to, from];
   }
+  function translatorTaskId(from, to) {
+    const [source, target] = canonicalLanguagePair(from, to);
+    return `translator:${source}:${target}`;
+  }
+  function requiredPackLanguages(from, to) {
+    const languages = [];
+    for (const language of [from, to]) {
+      if (!language || language === "auto") {
+        continue;
+      }
+      const base = language.toLowerCase().split("-")[0];
+      if (base === "en" || languages.includes(language)) {
+        continue;
+      }
+      languages.push(language);
+    }
+    return languages;
+  }
+  const DETECTOR_TASK_ID = "detector:auto";
+  const LANGUAGE_PACK_CODES = [
+    "zh-CN",
+    "zh-TW",
+    "ja",
+    "ko",
+    "es",
+    "fr",
+    "de",
+    "ar",
+    "bn",
+    "hi",
+    "it",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "vi",
+    "bg",
+    "cs",
+    "da",
+    "el",
+    "fi",
+    "hr",
+    "hu",
+    "id",
+    "he",
+    "lt",
+    "no",
+    "ro",
+    "sk",
+    "sl",
+    "sv",
+    "uk",
+    "kn",
+    "ta",
+    "te",
+    "mr"
+  ];
   function getScrollbarInfo() {
     return {
       ...getScrollbarPosition(),
@@ -1030,8 +235,8 @@
       check.cancel();
     };
   }
-  function clamp(v2, min, max) {
-    return Math.min(Math.max(v2, min), max);
+  function clamp(v, min, max) {
+    return Math.min(Math.max(v, min), max);
   }
   function checkStartEndSpaces(text) {
     return [text.startsWith(" "), text.endsWith(" ")];
@@ -1068,41 +273,6 @@
       }
     };
     return debounced;
-  }
-  function throttle(func, wait, immediate = false) {
-    let timeout = null;
-    let previous = 0;
-    const throttled = function(...args) {
-      const now = Date.now();
-      if (!immediate && previous === 0) {
-        previous = now;
-      }
-      const remaining = wait - (now - previous);
-      if (remaining <= 0) {
-        if (timeout) {
-          clearTimeout(timeout);
-          timeout = null;
-        }
-        previous = now;
-        func.apply(this, args);
-      } else if (!timeout && immediate) {
-        timeout = setTimeout(() => {
-          previous = immediate ? 0 : Date.now();
-          timeout = null;
-          if (!immediate) {
-            func.apply(this, args);
-          }
-        }, remaining);
-      }
-    };
-    throttled.cancel = () => {
-      if (timeout) {
-        clearTimeout(timeout);
-        timeout = null;
-      }
-      previous = 0;
-    };
-    return throttled;
   }
   function isExcludedElement(element, excludeSelectors = []) {
     if (!element || !element.matches) {
@@ -1147,7 +317,7 @@
     return true;
   }
   function parseCacheKey(key) {
-    const match = key.match(/^([a-zA-Z-]+)->([a-zA-Z-]+):(.*)$/);
+    const match = key.match(/^([a-z-]+)->([a-z-]+):(.*)$/i);
     if (!match) {
       return null;
     }
@@ -1166,6 +336,8 @@
   const STORAGE_CONFIG_KEY = `${PREFIX}-config`;
   const BILINGUAL_CONTAINER = `${PREFIX}-bilingual-container`;
   const BILINGUAL_PARAGRAPH = `${PREFIX}-bilingual-paragraph`;
+  const BILINGUAL_LOADING = `${PREFIX}-bilingual-loading`;
+  const PAGE_STYLE_ID = `${PREFIX}-page-style`;
   const TRANSLATE_ATTR = `data-${PREFIX}-translate`;
   const ORIGINAL_ATTR = `data-${PREFIX}-original`;
   const SCROLLBAR_INFO = getScrollbarInfo();
@@ -1286,14 +458,726 @@
     PURE_NUMBERS_SYMBOLS: /^[\d\W]*$/,
     CHINESE_CHARS: /[\u4E00-\u9FFF\u3400-\u4DBF]/
   };
+  const LANGUAGES = [
+{ label: "EN", value: "en" },
+    { label: "ZH-CN", value: "zh-CN" },
+    { label: "ZH-TW", value: "zh-TW" },
+    { label: "ES", value: "es" },
+    { label: "FR", value: "fr" },
+    { label: "DE", value: "de" },
+    { label: "JA", value: "ja" },
+    { label: "KO", value: "ko" },
+    { label: "RU", value: "ru" },
+    { label: "AR", value: "ar" },
+    { label: "PT", value: "pt" },
+    { label: "IT", value: "it" },
+{ label: "HI", value: "hi" },
+    { label: "BN", value: "bn" },
+    { label: "UR", value: "ur" },
+    { label: "TH", value: "th" },
+    { label: "VI", value: "vi" },
+    { label: "ID", value: "id" },
+    { label: "MS", value: "ms" },
+    { label: "TL", value: "fil" },
+    { label: "TA", value: "ta" },
+    { label: "TE", value: "te" },
+    { label: "ML", value: "ml" },
+    { label: "KN", value: "kn" },
+    { label: "MR", value: "mr" },
+    { label: "NE", value: "ne" },
+    { label: "MY", value: "my" },
+    { label: "SI", value: "si" },
+{ label: "NL", value: "nl" },
+    { label: "PL", value: "pl" },
+    { label: "TR", value: "tr" },
+    { label: "EL", value: "el" },
+    { label: "SV", value: "sv" },
+    { label: "DA", value: "da" },
+    { label: "NO", value: "no" },
+    { label: "FI", value: "fi" },
+    { label: "HU", value: "hu" },
+    { label: "CS", value: "cs" },
+    { label: "SK", value: "sk" },
+    { label: "SL", value: "sl" },
+    { label: "HR", value: "hr" },
+    { label: "SR", value: "sr" },
+    { label: "RO", value: "ro" },
+    { label: "BG", value: "bg" },
+    { label: "UK", value: "uk" },
+    { label: "LV", value: "lv" },
+    { label: "LT", value: "lt" },
+    { label: "ET", value: "et" },
+{ label: "FA", value: "fa" },
+    { label: "SW", value: "sw" },
+    { label: "AF", value: "af" },
+    { label: "HE", value: "he" },
+{ label: "CA", value: "ca" },
+    { label: "GL", value: "gl" },
+    { label: "IS", value: "is" },
+    { label: "MK", value: "mk" },
+    { label: "KA", value: "ka" },
+    { label: "KK", value: "kk" },
+    { label: "MN", value: "mn" }
+  ];
+  var _GM_getValue = (() => typeof GM_getValue != "undefined" ? GM_getValue : void 0)();
+  var _GM_setClipboard = (() => typeof GM_setClipboard != "undefined" ? GM_setClipboard : void 0)();
+  var _GM_setValue = (() => typeof GM_setValue != "undefined" ? GM_setValue : void 0)();
+  var _GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
+  const MAX_BILINGUAL_CUSTOM_CSS_LENGTH = 5e3;
+  const DEFAULT_BILINGUAL_CUSTOM_CSS = "color: #5b6470;\nborder-left-color: #7c3aed;";
+  const DEFAULT_CONFIG = {
+    position: { x: "", y: "" },
+    side: "right",
+    language: { from: "auto", to: "" },
+    provider: "chrome",
+    mode: "text",
+    displayMode: "bilingual",
+    bilingualStyle: "accent",
+    bilingualCustomCss: DEFAULT_BILINGUAL_CUSTOM_CSS,
+    selectionTranslate: true,
+    batchSize: 6,
+    theme: "auto",
+    uiLocale: "auto",
+    openai: {
+      apiKey: "",
+      baseUrl: "https://api.openai.com/v1",
+      model: "gpt-4o-mini",
+      prompt: "You are a professional translator. Translate the following text from {from} to {to}. Return only the translated text, no explanation, no notes. The text contains critical markup tags like <c1>, <c2>, <c3> etc. Each tag's opening <cN> and closing </cN> wrap a single contiguous text span. You MUST preserve ALL of these tags exactly as-is, in the exact same order and position, and keep each tag's content as one continuous segment. Never split a tag's inner content across different parts of the sentence. Never remove, merge, reorder, or restructure any of these tags in any circumstance.",
+      temperature: 0.3,
+      maxTokens: 1024
+    }
+  };
+  function isTheme(value) {
+    return value === "auto" || value === "light" || value === "dark";
+  }
+  function isLocale(value) {
+    return value === "auto" || value === "en" || value === "zh";
+  }
+  function isBilingualStyle(value) {
+    return value === "accent" || value === "plain" || value === "card" || value === "divider" || value === "custom";
+  }
+  function normalizeConfig(raw) {
+    const input = raw ?? {};
+    return {
+      ...DEFAULT_CONFIG,
+      ...input,
+      position: { ...DEFAULT_CONFIG.position, ...input.position },
+      language: { ...DEFAULT_CONFIG.language, ...input.language },
+      openai: { ...DEFAULT_CONFIG.openai, ...input.openai },
+      side: input.side === "left" ? "left" : "right",
+      provider: input.provider === "openai" ? "openai" : "chrome",
+      mode: input.mode === "html" ? "html" : "text",
+      displayMode: input.displayMode === "replace" ? "replace" : "bilingual",
+      bilingualStyle: isBilingualStyle(input.bilingualStyle) ? input.bilingualStyle : DEFAULT_CONFIG.bilingualStyle,
+      bilingualCustomCss: typeof input.bilingualCustomCss === "string" && input.bilingualCustomCss.trim() ? input.bilingualCustomCss.slice(0, MAX_BILINGUAL_CUSTOM_CSS_LENGTH) : DEFAULT_CONFIG.bilingualCustomCss,
+      batchSize: typeof input.batchSize === "number" && Number.isFinite(input.batchSize) ? input.batchSize : DEFAULT_CONFIG.batchSize,
+      selectionTranslate: input.selectionTranslate !== false,
+      theme: isTheme(input.theme) ? input.theme : DEFAULT_CONFIG.theme,
+      uiLocale: isLocale(input.uiLocale) ? input.uiLocale : DEFAULT_CONFIG.uiLocale
+    };
+  }
+  function loadConfig() {
+    return normalizeConfig(_GM_getValue(STORAGE_CONFIG_KEY, {}));
+  }
+  function saveConfig(config) {
+    _GM_setValue(STORAGE_CONFIG_KEY, config);
+  }
+  const padStart = (param) => param.toString().padStart(2, "0");
+  const oneDigit = (param) => param.startsWith("0") ? param.slice(-1) : param;
+  function tinyDateFormat(format = "HH:mm:ss", timestamp = Date.now()) {
+    const date = new Date(timestamp);
+    const year = date.getFullYear().toString();
+    const month = padStart(date.getMonth() + 1);
+    const day = padStart(date.getDate());
+    const week = date.getDay();
+    const hours = date.getHours();
+    const hours12 = hours % 12 || 12;
+    const minutes = padStart(date.getMinutes());
+    const seconds = padStart(date.getSeconds());
+    const replacements = {
+      YY: year.slice(-2),
+      YYYY: year,
+      M: oneDigit(month),
+      MM: month,
+      MMM: date.toLocaleString("default", { month: "short" }),
+      MMMM: date.toLocaleString("default", { month: "long" }),
+      D: oneDigit(day),
+      DD: day,
+      d: week ? week : 7,
+      H: hours,
+      HH: padStart(hours),
+      h: hours12,
+      hh: padStart(hours12),
+      m: oneDigit(minutes),
+      mm: minutes,
+      s: oneDigit(seconds),
+      ss: seconds
+    };
+    const reg = /YY(?:YY)?|M{1,4}|D{1,2}|d|H{1,2}|h{1,2}|m{1,2}|s{1,2}/g;
+    return format.replace(reg, (match) => replacements[match]);
+  }
+  const MAX_LOGS = 500;
+  const logs = [];
+  let nextId = 0;
+  function add(level, message) {
+    logs.push({
+      id: nextId++,
+      timestamp: Date.now(),
+      level,
+      message,
+      formattedTime: tinyDateFormat()
+    });
+    if (logs.length > MAX_LOGS) {
+      logs.shift();
+    }
+  }
+  const logger = {
+    info: (msg) => add("info", msg),
+    warn: (msg) => add("warn", msg),
+    error: (msg) => add("error", msg),
+    getAll: () => logs,
+    clear: () => {
+      logs.length = 0;
+      nextId = 0;
+    }
+  };
+  class ChromeTranslator {
+    constructor(options = {}) {
+      this.translatorCacheMap = new Map();
+      this.downloads = options.downloads ?? downloadManager;
+    }
+    async availability(from, to) {
+      const api = window.Translator;
+      if (!api) {
+        return "unsupported";
+      }
+      try {
+        const availability = await api.availability({
+          sourceLanguage: from,
+          targetLanguage: to
+        });
+        return availability ?? "unavailable";
+      } catch {
+        return "unavailable";
+      }
+    }
+    async prepare(from, to) {
+      await this.getTranslator({ from, to });
+    }
+    async translate(options) {
+      const translator = await this.getTranslator({ from: options.from, to: options.to });
+      return translator.translate(options.text);
+    }
+    async createTranslator(options) {
+      const api = window.Translator;
+      if (!api) {
+        throw new Error("Translator API is not available (requires Chrome 138+)");
+      }
+      const languages = {
+        sourceLanguage: options.from,
+        targetLanguage: options.to
+      };
+      const availability = await this.availability(options.from, options.to);
+      logger.info(`Chrome translator: availability=${availability} (${options.from}→${options.to})`);
+      if (availability === "unavailable" || availability === "unsupported") {
+        throw new Error(`Translation from ${options.from} to ${options.to} is not supported by Chrome API`);
+      }
+      if (availability === "available") {
+        return api.create(languages);
+      }
+      const [pairFrom, pairTo] = canonicalLanguagePair(options.from, options.to);
+      const task = this.downloads.start(translatorTaskId(options.from, options.to), {
+        type: "translator",
+        from: pairFrom,
+        to: pairTo
+      });
+      try {
+        const translator = await api.create({
+          ...languages,
+          monitor: (monitor) => {
+            monitor.addEventListener("downloadprogress", (e) => {
+              task.update(Math.round(e.loaded * 100));
+            });
+          }
+        });
+        task.complete();
+        return translator;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        task.fail(msg);
+        throw err;
+      }
+    }
+    async getTranslator(options) {
+      const key = Object.values(options).join("-");
+      let translatorPromise = this.translatorCacheMap.get(key);
+      if (!translatorPromise) {
+        translatorPromise = this.createTranslator(options).catch((err) => {
+          this.translatorCacheMap.delete(key);
+          throw err;
+        });
+        this.translatorCacheMap.set(key, translatorPromise);
+      }
+      return translatorPromise;
+    }
+  }
+  class OpenAITranslator {
+    constructor() {
+      this.useDeveloperRole = true;
+    }
+    updateConfig(config) {
+      Object.assign(this.config ??= {}, config);
+    }
+    get ready() {
+      return (this.config?.apiKey?.length ?? 0) > 0;
+    }
+    async translate(options) {
+      const { text, from, to } = options;
+      const role = this.useDeveloperRole ? "developer" : "system";
+      logger.info(`OpenAI translate (${role}): ${text.slice(0, 40)}...`);
+      try {
+        return await this.sendRequest(role, text, from, to);
+      } catch (err) {
+        if (this.useDeveloperRole && err instanceof Error && err.message.includes("400")) {
+          logger.warn("OpenAI 400 error, retrying with system role");
+          this.useDeveloperRole = false;
+          return await this.sendRequest("system", text, from, to);
+        }
+        const msg = err instanceof Error ? err.message : String(err);
+        logger.error(`OpenAI translate error: ${msg}`);
+        throw err;
+      }
+    }
+    sendRequest(role, text, from, to) {
+      return new Promise((resolve, reject) => {
+        _GM_xmlhttpRequest({
+          method: "POST",
+          url: `${this.config.baseUrl.replace(/\/+$/, "")}/chat/completions`,
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${this.config.apiKey}`
+          },
+          data: JSON.stringify({
+            model: this.config.model,
+            messages: [
+              {
+                role,
+                content: this.config.prompt.replaceAll("{from}", from).replaceAll("{to}", to)
+              },
+              {
+                role: "user",
+                content: text
+              }
+            ],
+            temperature: this.config.temperature ?? 0.3,
+            ...(this.config.maxTokens ?? 0) > 0 ? { max_tokens: this.config.maxTokens } : {}
+          }),
+          onload: (resp) => {
+            if (resp.status < 200 || resp.status >= 300) {
+              reject(new Error(`OpenAI API error ${resp.status}: ${resp.responseText}`));
+              return;
+            }
+            try {
+              const data = JSON.parse(resp.responseText);
+              const content = data.choices?.[0]?.message?.content;
+              if (content === void 0 || content === null) {
+                reject(new Error("OpenAI API returned empty response"));
+                return;
+              }
+              resolve(content.trim());
+            } catch {
+              reject(new Error("OpenAI API returned invalid JSON"));
+            }
+          },
+          onerror: () => {
+            reject(new Error("OpenAI API network error"));
+          }
+        });
+      });
+    }
+    async fetchModels() {
+      const url = `${this.config.baseUrl.replace(/\/+$/, "")}/models`;
+      logger.info("Fetching models...");
+      return new Promise((resolve, reject) => {
+        _GM_xmlhttpRequest({
+          method: "GET",
+          url,
+          headers: {
+            Authorization: `Bearer ${this.config.apiKey}`
+          },
+          onload: (resp) => {
+            if (resp.status < 200 || resp.status >= 300) {
+              const msg = `Failed to fetch models (${resp.status})`;
+              logger.error(msg);
+              reject(new Error(msg));
+              return;
+            }
+            try {
+              const data = JSON.parse(resp.responseText);
+              const models = (data.data ?? []).map((m) => m.id).sort();
+              logger.info(`Fetched ${models.length} models`);
+              resolve(models);
+            } catch {
+              const msg = "Failed to parse models response";
+              logger.error(msg);
+              reject(new Error(msg));
+            }
+          },
+          onerror: () => {
+            const msg = "Network error fetching models";
+            logger.error(msg);
+            reject(new Error(msg));
+          }
+        });
+      });
+    }
+  }
+  const LANGUAGE_TAG_ALIASES = {
+    "zh": "zh-CN",
+    "zh-hans": "zh-CN",
+    "zh-hans-cn": "zh-CN",
+    "zh-cn": "zh-CN",
+    "zh-sg": "zh-CN",
+    "zh-hant": "zh-TW",
+    "zh-hant-tw": "zh-TW",
+    "zh-tw": "zh-TW",
+    "zh-hk": "zh-TW",
+    "zh-mo": "zh-TW"
+  };
+  function normalizeLanguageTag(tag) {
+    const raw = (tag ?? "").trim();
+    if (!raw) {
+      return "";
+    }
+    const lower = raw.toLowerCase().replace(/_/g, "-");
+    if (LANGUAGE_TAG_ALIASES[lower]) {
+      return LANGUAGE_TAG_ALIASES[lower];
+    }
+    const base = lower.split("-")[0];
+    if (base === "zh") {
+      if (lower.includes("hant") || lower.includes("-tw") || lower.includes("-hk") || lower.includes("-mo")) {
+        return "zh-TW";
+      }
+      return "zh-CN";
+    }
+    return base || raw;
+  }
+  function collectPageSample() {
+    const root = document.querySelector("main, article") ?? document.body;
+    if (!root) {
+      return "";
+    }
+    const text = (root instanceof HTMLElement ? root.innerText : root.textContent) ?? "";
+    return text.replace(/\s+/g, " ").trim().slice(0, 3e3);
+  }
+  class Translator {
+    constructor(options = {}) {
+      this.providers = new Map();
+      this.current = "chrome";
+      this.detectorPromise = null;
+      this.downloads = options.downloads ?? downloadManager;
+    }
+    registerProvider(name, provider) {
+      this.providers.set(name, provider);
+    }
+    setProvider(name) {
+      if (!this.providers.has(name)) {
+        throw new Error(`Provider "${name}" not registered`);
+      }
+      this.current = name;
+    }
+    get providerName() {
+      return this.current;
+    }
+    getProvider(name) {
+      return this.providers.get(name);
+    }
+    get currentProvider() {
+      const provider = this.providers.get(this.current);
+      if (!provider) {
+        throw new Error(`Current provider "${this.current}" not found`);
+      }
+      return provider;
+    }
+    async translate(options) {
+      return this.currentProvider.translate(options);
+    }
+    async getDetectorAvailability() {
+      const api = window.LanguageDetector;
+      if (!api) {
+        return "unsupported";
+      }
+      try {
+        const availability = await api.availability();
+        return availability ?? "unavailable";
+      } catch {
+        return "unavailable";
+      }
+    }
+    async prepareLanguageDetector() {
+      await this.getDetector();
+    }
+    async createDetector() {
+      const api = window.LanguageDetector;
+      if (!api) {
+        throw new Error("LanguageDetector is not available");
+      }
+      const availability = await this.getDetectorAvailability();
+      if (availability === "unavailable" || availability === "unsupported") {
+        throw new Error("LanguageDetector is not available");
+      }
+      if (availability === "available") {
+        return api.create({});
+      }
+      const task = this.downloads.start(DETECTOR_TASK_ID, { type: "detector" });
+      try {
+        const detector = await api.create({
+          monitor: (monitor) => {
+            monitor.addEventListener("downloadprogress", (e) => {
+              task.update(Math.round(e.loaded * 100));
+            });
+          }
+        });
+        task.complete();
+        return detector;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        task.fail(msg);
+        throw err;
+      }
+    }
+    async getDetector() {
+      if (!this.detectorPromise) {
+        this.detectorPromise = this.createDetector().catch((err) => {
+          this.detectorPromise = null;
+          throw err;
+        });
+      }
+      return this.detectorPromise;
+    }
+    async detectLanguageDetailed(text) {
+      const detector = await this.getDetector();
+      const results = await detector.detect(text);
+      return Array.isArray(results) ? results : [];
+    }
+    async detectLanguage(text) {
+      const results = await this.detectLanguageDetailed(text);
+      const top = results[0];
+      if (!top?.detectedLanguage) {
+        throw new Error("Language detection returned no result");
+      }
+      return normalizeLanguageTag(top.detectedLanguage);
+    }
+    getFallbackPageLanguage() {
+      const lang = normalizeLanguageTag(document.documentElement.lang);
+      if (lang) {
+        return lang;
+      }
+      const meta = document.querySelector('meta[http-equiv="content-language"], meta[name="content-language"]');
+      const content = normalizeLanguageTag(meta?.content?.split(",")[0]);
+      if (content) {
+        return content;
+      }
+      return "en";
+    }
+    async detectPageLanguage(options = {}) {
+      const sample = collectPageSample();
+      if (sample) {
+        try {
+          if (options.allowDownload === false) {
+            const availability = await this.getDetectorAvailability();
+            if (availability !== "available") {
+              logger.info(`Language detector is ${availability}, using page metadata fallback`);
+              return this.getFallbackPageLanguage();
+            }
+          }
+          const results = await this.detectLanguageDetailed(sample);
+          const top = results[0];
+          if (top?.detectedLanguage && (top.confidence ?? 0) >= 0.5) {
+            return normalizeLanguageTag(top.detectedLanguage);
+          }
+          if (top?.detectedLanguage) {
+            logger.info(`Language detector confidence low (${top.confidence ?? 0}), using page metadata fallback`);
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          logger.info(`Language detector unavailable, using page metadata fallback: ${msg}`);
+        }
+      }
+      return this.getFallbackPageLanguage();
+    }
+  }
+  const BASE_STYLE = `
+@keyframes ct-page-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes ct-page-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ct-bilingual-paragraph {
+  animation: ct-page-fade-in 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.ct-bilingual-loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.85em;
+  height: 0.85em;
+  margin: 0 8px;
+  vertical-align: middle;
+  pointer-events: none;
+}
+
+.ct-bilingual-loading::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-top-color: #00c4b6;
+  border-radius: 50%;
+  animation: ct-page-spin 0.9s linear infinite;
+}
+`.trim();
+  const PRESET_STYLES = {
+    accent: `
+.ct-bilingual-paragraph {
+  margin: 6px 0 0;
+  padding-left: 12px;
+  border-left: 2px solid #00c4b6;
+  border-radius: 0;
+  background: transparent;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #59636e;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ct-bilingual-paragraph {
+    color: #8b949e;
+  }
+}
+`.trim(),
+    plain: `
+.ct-bilingual-paragraph {
+  margin: 4px 0 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #6b7280;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ct-bilingual-paragraph {
+    color: #9aa3ad;
+  }
+}
+`.trim(),
+    card: `
+.ct-bilingual-paragraph {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: #f2f4f6;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #4b525a;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ct-bilingual-paragraph {
+    background: #1f2328;
+    color: #b3bac2;
+  }
+}
+`.trim(),
+    divider: `
+.ct-bilingual-paragraph {
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  border: none;
+  border-top: 1px dashed #cfd4dc;
+  border-radius: 0;
+  background: transparent;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #59636e;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ct-bilingual-paragraph {
+    border-top-color: #3a4047;
+    color: #8b949e;
+  }
+}
+`.trim()
+  };
+  const INLINE_RESET_STYLE = `
+font.ct-bilingual-paragraph {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-top: none;
+  border-left: none;
+  border-radius: 0;
+  background: transparent;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+`.trim();
+  const REDUCED_MOTION_STYLE = `
+@media (prefers-reduced-motion: reduce) {
+  .ct-bilingual-paragraph {
+    animation: none;
+  }
+  .ct-bilingual-loading::before {
+    animation-duration: 2s;
+  }
+}
+`.trim();
+  function scopeCustomCss(customCss) {
+    const trimmed = customCss.trim();
+    if (!trimmed || /[{}]/.test(trimmed)) {
+      return "";
+    }
+    return `.ct-bilingual-paragraph {
+${trimmed}
+}`;
+  }
+  function getPageStyleText(style = "accent", customCss = "") {
+    const preset = style === "custom" ? "accent" : style;
+    const custom = style === "custom" ? scopeCustomCss(customCss) : "";
+    return [
+      BASE_STYLE,
+      PRESET_STYLES[preset],
+      custom,
+      INLINE_RESET_STYLE,
+      REDUCED_MOTION_STYLE
+    ].filter(Boolean).join("\n\n");
+  }
+  getPageStyleText();
   class Renderer {
     constructor(options) {
       this.useHTML = false;
       this.mode = "bilingual";
+      this.bilingualStyle = "accent";
+      this.bilingualCustomCss = "";
       this.isRunning = false;
       this.batchSize = 6;
       this.activeCount = 0;
       this.pendingQueue = [];
+      this.lastBusy = false;
+      this.pageStyleEl = null;
       this.translateElements = [];
       this.translateContainers = [];
       this.translateLoadingElements = [];
@@ -1303,6 +1187,8 @@
       this.language = { from: options.from, to: options.to };
       this.el = options.el || document.body;
       this.useHTML = options.useHTML || false;
+      this.bilingualStyle = options.bilingualStyle ?? "accent";
+      this.bilingualCustomCss = options.bilingualCustomCss ?? "";
     }
     async translate({ textNodes, from, to }) {
       const translationPromises = textNodes.map(async (node) => {
@@ -1387,10 +1273,46 @@
         this.textExtractor.extractTextNodes(rootElement)
       );
     }
+    get isBusy() {
+      return this.pendingQueue.length > 0 || this.activeCount > 0;
+    }
+    notifyBusy() {
+      const busy = this.isBusy;
+      if (busy === this.lastBusy) {
+        return;
+      }
+      this.lastBusy = busy;
+      this.onBusyChange?.(busy);
+    }
+    setBilingualStyle(style, customCss = "") {
+      this.bilingualStyle = style;
+      this.bilingualCustomCss = customCss;
+      const text = getPageStyleText(style, customCss);
+      if (this.pageStyleEl?.isConnected) {
+        this.pageStyleEl.textContent = text;
+        return;
+      }
+      const existing = document.getElementById(PAGE_STYLE_ID);
+      if (existing) {
+        existing.textContent = text;
+        this.pageStyleEl = existing;
+      }
+    }
+    ensurePageStyle() {
+      let el = document.getElementById(PAGE_STYLE_ID);
+      if (!el) {
+        el = document.createElement("style");
+        el.id = PAGE_STYLE_ID;
+        document.head.appendChild(el);
+      }
+      el.textContent = getPageStyleText(this.bilingualStyle, this.bilingualCustomCss);
+      this.pageStyleEl = el;
+    }
     stop() {
       this.isRunning = false;
       this.pendingQueue = [];
       this.activeCount = 0;
+      this.notifyBusy();
       this.observer?.disconnect();
       this.mutationObserver?.disconnect();
       this.observer = void 0;
@@ -1402,6 +1324,7 @@
         return;
       }
       this.stop();
+      this.ensurePageStyle();
       this.isRunning = true;
       const groupedNodes = new Map();
       const paragraphs = this.getGroupTextNodesByParagraph(this.el);
@@ -1452,6 +1375,7 @@
     }
     enqueueTranslation(item) {
       this.pendingQueue.push(item);
+      this.notifyBusy();
       this.processQueue();
     }
     processQueue() {
@@ -1460,6 +1384,7 @@
         this.activeCount++;
         this.processItem(item).finally(() => {
           this.activeCount--;
+          this.notifyBusy();
           this.processQueue();
         });
       }
@@ -1496,30 +1421,18 @@
       }
     }
     createLodingDisplay(el) {
+      this.ensurePageStyle();
       const loading = document.createElement("span");
-      Object.assign(loading.style, {
-        width: "0.6em",
-        height: "0.6em",
-        border: "2px solid rgba(0, 0, 0, 0.1)",
-        borderTopColor: "#09f",
-        borderRadius: "50%",
-        pointerEvents: "none",
-        display: "inline-block",
-        marginLeft: "10px",
-        marginRight: "10px",
-        verticalAlign: "middle"
-      });
+      loading.className = BILINGUAL_LOADING;
+      loading.setAttribute("aria-hidden", "true");
       el.appendChild(loading);
-      const animation = loading.animate(
-        [
-          { transform: "rotate(0deg)" },
-          { transform: "rotate(360deg)" }
-        ],
-        { duration: 600, iterations: Infinity, easing: "linear" }
-      );
+      this.translateLoadingElements.push(loading);
       return () => {
-        animation.cancel();
         loading.remove();
+        const index = this.translateLoadingElements.indexOf(loading);
+        if (index !== -1) {
+          this.translateLoadingElements.splice(index, 1);
+        }
       };
     }
     createInlineBilingualWrapper(textParagraph) {
@@ -1540,7 +1453,6 @@
     createParagraphBilingualWrapper(textParagraph) {
       const wrap = document.createElement("div");
       wrap.classList.add(BILINGUAL_PARAGRAPH);
-      wrap.style.margin = "8px 0";
       this.translateElements.push(wrap);
       const container = textParagraph.container;
       container.classList.add(BILINGUAL_CONTAINER);
@@ -1860,7 +1772,7 @@ createTextNodeInfo(node) {
 generateNodeId(node) {
       const parent = node.parentElement;
       const siblings = Array.from(parent.childNodes).filter(
-        (n3) => n3.nodeType === Node.TEXT_NODE
+        (n) => n.nodeType === Node.TEXT_NODE
       );
       const index = siblings.indexOf(node);
       return `${parent.tagName.toLowerCase()}-${index}-${Date.now()}`;
@@ -2005,76 +1917,6 @@ isStrictlyExcludedElement(element, excludeSelectors = []) {
       return false;
     }
   }
-  class Translator {
-    constructor() {
-      this.providers = new Map();
-      this.current = "chrome";
-      this.detectorPromise = null;
-    }
-    registerProvider(name, provider) {
-      this.providers.set(name, provider);
-    }
-    setProvider(name) {
-      if (!this.providers.has(name)) {
-        throw new Error(`Provider "${name}" not registered`);
-      }
-      this.current = name;
-    }
-    get providerName() {
-      return this.current;
-    }
-    getProvider(name) {
-      return this.providers.get(name);
-    }
-    get currentProvider() {
-      const provider = this.providers.get(this.current);
-      if (!provider) {
-        throw new Error(`Current provider "${this.current}" not found`);
-      }
-      return provider;
-    }
-    async translate(options) {
-      return this.currentProvider.translate(options);
-    }
-    async detectLanguage(text) {
-      const api = window.LanguageDetector;
-      if (!api) {
-        throw new Error("LanguageDetector is not available");
-      }
-      if (!this.detectorPromise) {
-        this.detectorPromise = api.create({
-          monitor: (monitor) => {
-            const progress = this.providers.get("chrome")?.progress;
-            if (progress) {
-              const p2 = progress.createProgressElement({ title: "Downloading LanguageDetector..." });
-              monitor.addEventListener("downloadprogress", (e2) => {
-                const percentage = Math.floor(e2.loaded * 100);
-                p2?.showProgress(percentage);
-              });
-            }
-          }
-        });
-      }
-      const detector = await this.detectorPromise;
-      const langs = await detector.detect(text);
-      return langs[0].detectedLanguage;
-    }
-    async detectPageLanguage() {
-      const lang = document.documentElement.lang;
-      if (lang) {
-        return lang;
-      }
-      const textContent = document.body?.textContent;
-      if (!textContent) {
-        return "en";
-      }
-      try {
-        return await this.detectLanguage(textContent);
-      } catch {
-        return "en";
-      }
-    }
-  }
   class LFUCache {
     #cache;
 #storageKey;
@@ -2092,8 +1934,8 @@ constructor(storageKey = "lfu_cache", maxSizeKB = 512) {
         for (const [key, item] of Object.entries(raw)) {
           this.#cache.set(key, item);
         }
-      } catch (e2) {
-        console.warn("[LFUCache] Load failed:", e2);
+      } catch (e) {
+        console.warn("[LFUCache] Load failed:", e);
         this.#cache.clear();
       }
     }
@@ -2117,13 +1959,13 @@ constructor(storageKey = "lfu_cache", maxSizeKB = 512) {
         return;
       }
       const entries = Array.from(this.#cache.entries());
-      entries.sort((a2, b2) => {
-        const A2 = a2[1];
-        const B2 = b2[1];
-        if (A2.freq === B2.freq) {
-          return A2.timestamp - B2.timestamp;
+      entries.sort((a, b) => {
+        const A = a[1];
+        const B = b[1];
+        if (A.freq === B.freq) {
+          return A.timestamp - B.timestamp;
         }
-        return A2.freq - B2.freq;
+        return A.freq - B.freq;
       });
       for (const [key] of entries) {
         if (size <= this.#maxSizeBytes) {
@@ -2172,13 +2014,13 @@ size() {
 info() {
       const usedBytes = this.#getSizeBytes();
       const maxBytes = this.#maxSizeBytes;
-      const sortedItems = Array.from(this.#cache.entries()).sort((a2, b2) => {
-        const A2 = a2[1];
-        const B2 = b2[1];
-        if (B2.freq === A2.freq) {
-          return B2.timestamp - A2.timestamp;
+      const sortedItems = Array.from(this.#cache.entries()).sort((a, b) => {
+        const A = a[1];
+        const B = b[1];
+        if (B.freq === A.freq) {
+          return B.timestamp - A.timestamp;
         }
-        return B2.freq - A2.freq;
+        return B.freq - A.freq;
       }).map(([key, item]) => ({
         key,
         value: item.value,
@@ -2197,9 +2039,8 @@ info() {
     }
   }
   const textExtractorInstance = new TextExtractor();
-  const progressInstance = new Progress();
-  const translatorInstance = new Translator();
-  translatorInstance.registerProvider("chrome", new ChromeTranslator({ progress: progressInstance }));
+  const translatorInstance = new Translator({ downloads: downloadManager });
+  translatorInstance.registerProvider("chrome", new ChromeTranslator({ downloads: downloadManager }));
   const cache = new LFUCache();
   let rendererInstance = null;
   async function useTranslate(options = {}) {
@@ -2207,15 +2048,16 @@ info() {
       return {
         instance: rendererInstance,
         isTranslating: () => !!rendererInstance?.isRunning,
+        isBusy: () => !!rendererInstance?.isBusy,
         start: () => rendererInstance?.start(),
         stop: () => rendererInstance?.stop?.()
       };
     }
     if (!options.from) {
-      options.from = await translatorInstance.detectPageLanguage();
+      options.from = "auto";
     }
     if (!options.to) {
-      options.to = navigator.languages[0];
+      options.to = normalizeLanguageTag(navigator.languages[0]) || "en";
     }
     rendererInstance = new Renderer({
       textExtractor: textExtractorInstance,
@@ -2236,6 +2078,7 @@ info() {
     return {
       instance: rendererInstance,
       isTranslating: () => !!rendererInstance?.isRunning,
+      isBusy: () => !!rendererInstance?.isBusy,
       start,
       stop: () => rendererInstance?.stop?.()
     };
@@ -2254,2907 +2097,3009 @@ info() {
       clearInterval(timer);
     };
   }
-  function emitCtEvent(host, name, detail) {
-    host.dispatchEvent(new CustomEvent(name, {
-      detail,
-      bubbles: true,
-      composed: true
-    }));
-  }
-  var __defProp$c = Object.defineProperty;
-  var __getOwnPropDesc$d = Object.getOwnPropertyDescriptor;
-  var __decorateClass$d = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$d(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$c(target, key, result);
-    return result;
-  };
-  let CtButton = class extends i {
-    constructor() {
-      super(...arguments);
-      this.size = "sm";
-      this.variant = "ghost";
-      this.square = false;
-      this.title = "";
-      this.disabled = false;
-    }
-    onClick() {
-      if (this.disabled) {
-        return;
-      }
-      emitCtEvent(this, "ct-click", void 0);
-    }
-    render() {
-      return x`
-      <button
-        part="button"
-        class="flex items-center justify-center box-border cursor-pointer transition-all transition-duration-0.2s leading-none disabled:op-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-[#00c4b6] focus-visible:outline-offset-2"
-        ?disabled=${this.disabled}
-        title=${this.title}
-        @click=${this.onClick}
-      >
-        <slot></slot>
-      </button>
-    `;
-    }
-  };
-  CtButton.styles = i$3`
-    :host([size="sm"]) button { min-width: 28px; height: 28px; padding: 0 8px; font-size: 12px; border-radius: 6px; gap: 4px; }
-    :host([size="md"]) button { min-width: 36px; height: 36px; padding: 0 14px; font-size: 13px; border-radius: 8px; gap: 6px; }
-    :host([size="sm"][square]) button { width: 28px; padding: 0; border-radius: 50%; }
-    :host([size="md"][square]) button { width: 36px; padding: 0; }
-    :host([variant="ghost"]) button { border: none; background: var(--ct-btn-bg, #f5f5f5); color: var(--ct-btn-color, #999); }
-    :host([variant="ghost"]) button:hover { background: var(--ct-btn-hover-bg, #e8e8e8); color: var(--ct-btn-hover-color, #333); }
-    :host([variant="outlined"]) button { border: 1px solid var(--ct-btn-border, #ddd); background: var(--ct-btn-bg, #fafafa); color: var(--ct-btn-color, #00c4b6); }
-    :host([variant="outlined"]) button:hover { border-color: var(--ct-btn-hover-border, #00c4b6); }
-    :host([variant="filled"]) button { border: none; background: var(--ct-btn-bg, #00c4b6); color: var(--ct-btn-color, #fff); }
-    :host([variant="filled"]) button:hover { opacity: 0.9; }
-
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.static{position:static;}
-.box-border{box-sizing:border-box;}
-.flex{display:flex;}
-.cursor-pointer{cursor:pointer;}
-.disabled\\:cursor-not-allowed:disabled{cursor:not-allowed;}
-.items-center{align-items:center;}
-.justify-center{justify-content:center;}
-.border{border-width:1px;}
-.leading-none{line-height:1;}
-.disabled\\:op-50:disabled{opacity:0.5;}
-.focus-visible\\:outline-2:focus-visible{outline-width:2px;}
-.focus-visible\\:outline-\\[\\#00c4b6\\]:focus-visible{--un-outline-color-opacity:1;outline-color:rgb(0 196 182 / var(--un-outline-color-opacity)) /* #00c4b6 */;}
-.focus-visible\\:outline-offset-2:focus-visible{outline-offset:2px;}
-.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-duration-0\\.2s{transition-duration:0.2s;};
-  `;
-  __decorateClass$d([
-    n2({ type: String, reflect: true })
-  ], CtButton.prototype, "size", 2);
-  __decorateClass$d([
-    n2({ type: String, reflect: true })
-  ], CtButton.prototype, "variant", 2);
-  __decorateClass$d([
-    n2({ type: Boolean, reflect: true })
-  ], CtButton.prototype, "square", 2);
-  __decorateClass$d([
-    n2({ type: String })
-  ], CtButton.prototype, "title", 2);
-  __decorateClass$d([
-    n2({ type: Boolean })
-  ], CtButton.prototype, "disabled", 2);
-  CtButton = __decorateClass$d([
-    t("ct-button")
-  ], CtButton);
-  var __defProp$b = Object.defineProperty;
-  var __getOwnPropDesc$c = Object.getOwnPropertyDescriptor;
-  var __decorateClass$c = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$c(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$b(target, key, result);
-    return result;
-  };
-  let CtDialog = class extends i {
-    constructor() {
-      super(...arguments);
-      this.title = "";
-      this.width = "min(800px, calc(100vw - 80px))";
-      this.height = "min(600px, calc(100vh - 80px))";
-    }
-    show() {
-      this.dialogEl?.showModal();
-    }
-    close() {
-      this.dialogEl?.close();
-    }
-    firstUpdated() {
-      this.dialogEl.addEventListener("click", (e2) => {
-        if (e2.target === this.dialogEl) {
-          this.dialogEl.close();
+  function h(tag, attrs, ...children) {
+    const el = document.createElement(tag);
+    if (attrs) {
+      for (const [key, value] of Object.entries(attrs)) {
+        if (value === void 0 || value === null || value === false) {
+          continue;
         }
-      });
-      this.dialogEl.addEventListener("close", () => {
-        emitCtEvent(this, "ct-close", void 0);
-      });
+        if (key === "class") {
+          el.className = String(value);
+        } else if (key === "style") {
+          if (typeof value === "string") {
+            el.style.cssText = value;
+          } else {
+            Object.assign(el.style, value);
+          }
+        } else if (key === "dataset") {
+          Object.assign(el.dataset, value);
+        } else if (key.startsWith("on") && typeof value === "function") {
+          el.addEventListener(key.slice(2).toLowerCase(), value);
+        } else if (key === "value" || key === "checked" || key === "disabled" || key === "readOnly" || key === "hidden" || key === "tabIndex" || key === "selected" || key === "type") {
+          el[key] = value;
+        } else if (value === true) {
+          el.setAttribute(key, "");
+        } else {
+          el.setAttribute(key, String(value));
+        }
+      }
     }
-    render() {
-      return x`
-      <dialog part="dialog" class="[&[open]]-flex [&[open]]-flex-col border-none rounded-[12px] shadow-[0_16px_48px_rgba(0,0,0,.2)] p-0 overflow-hidden" style="width: ${this.width}; height: ${this.height}">
-        <div class="flex items-center justify-between px-20px py-16px border-b-1px border-b-solid border-b-[#eee] text-16px font-600 text-[#333]">
-          <span part="title">${this.title}</span>
-          <slot name="header-actions">
-            <ct-button size="sm" variant="ghost" square @click=${() => this.dialogEl?.close()}>✕</ct-button>
-          </slot>
-        </div>
-        <div class="flex flex-1 overflow-hidden">
-          <div part="sidebar" class="flex flex-col flex-[0_0_auto]">
-            <slot name="sidebar"></slot>
-          </div>
-          <div part="main" class="flex-1 min-h-0 p-20px overflow-y-auto">
-            <slot></slot>
-          </div>
-        </div>
-      </dialog>
-    `;
+    appendChildren(el, children);
+    return el;
+  }
+  function appendChildren(parent, children) {
+    for (const child of children) {
+      if (child === null || child === void 0 || child === false) {
+        continue;
+      }
+      if (Array.isArray(child)) {
+        appendChildren(parent, child);
+      } else if (child instanceof Node) {
+        parent.appendChild(child);
+      } else {
+        parent.appendChild(document.createTextNode(String(child)));
+      }
     }
+  }
+  function clear(el) {
+    while (el.firstChild) {
+      el.removeChild(el.firstChild);
+    }
+  }
+  function svgFromString(markup) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = markup;
+    return tpl.content.firstElementChild;
+  }
+  function setText(el, text) {
+    if (el && el.textContent !== text) {
+      el.textContent = text;
+    }
+  }
+  function setHidden(el, hidden) {
+    el.classList.toggle("hidden", hidden);
+  }
+  const en = {
+    tab_translate: "Translate",
+    tab_general: "General",
+    tab_downloads: "Downloads",
+    tab_cache: "Cache",
+    tab_logs: "Logs",
+    sec_translation: "Translation",
+    sec_translation_desc: "Configure the language pair, translation mode, display mode and selection behavior.",
+    sec_general: "Appearance & Language",
+    sec_general_desc: "Follow system appearance or lock a theme, and choose the interface language.",
+    reset_desc: "Restore all settings to default values.",
+    ui_theme: "Appearance",
+    ui_theme_desc: "Follow system preference or lock light/dark theme",
+    theme_auto: "System",
+    theme_light: "Light",
+    theme_dark: "Dark",
+    ui_lang: "Interface Language",
+    ui_lang_desc: "Display language for extension panels and prompts",
+    src_lang: "Source Language",
+    dst_lang: "Target Language",
+    trans_mode: "Translation Mode",
+    trans_mode_desc: "HTML preserves inline links and formatting tags",
+    mode_text: "Text",
+    mode_html: "HTML",
+    disp_mode: "Display Mode",
+    disp_mode_desc: "Show translation below original or replace in place",
+    display_bilingual: "Bilingual",
+    display_replace: "Replace",
+    bilingual_style: "Bilingual style",
+    bilingual_style_desc: "Choose how translated text appears below the original.",
+    bilingual_style_accent: "Accent",
+    bilingual_style_plain: "Plain",
+    bilingual_style_card: "Card",
+    bilingual_style_divider: "Divider",
+    bilingual_style_custom: "Custom",
+    bilingual_preview: "Preview",
+    bilingual_preview_original: "The quick brown fox jumps over the lazy dog.",
+    bilingual_preview_translated: "敏捷的棕色狐狸跳过了懒狗。",
+    bilingual_custom_css: "Custom CSS",
+    bilingual_custom_css_desc: "Enter only CSS declarations; no selector is needed. Styles are scoped to bilingual translations.",
+    bilingual_custom_css_placeholder: "color: #5b6470;\nborder-left-color: #7c3aed;",
+    sel_trans: "Selection Translate",
+    sel_trans_desc: "Show quick translate button 500ms after selecting text",
+    batch_size: "Batch Size",
+    batch_size_desc: "Paragraphs sent per translation request",
+    sec_provider: "Translation Provider",
+    sec_provider_desc: "Choose between local Chrome AI or an OpenAI-compatible endpoint.",
+    active_provider: "Active Provider",
+    clear_all: "Clear All",
+    refresh: "Refresh",
+    clear: "Clear",
+    close_settings: "Close Settings",
+    toggle_theme: "Toggle Theme",
+    reset_config: "Reset Config",
+    reset_title: "Reset Settings",
+    reset_message: "Reset all settings to default values?",
+    reset_confirm: "Reset",
+    language_auto: "Auto Detect",
+    provider_chrome: "Chrome Built-in AI",
+    provider_openai: "OpenAI API",
+    api_key: "API Key",
+    base_url: "Base URL",
+    model: "Model",
+    loading_models: "Loading models…",
+    temperature: "Temperature",
+    max_tokens: "Max Tokens",
+    system_prompt: "System Prompt",
+    show_key: "Show/Hide API Key",
+    search_cache: "Search cache",
+    search_placeholder: "Search source or translation...",
+    sort_freq: "Sort: Frequency",
+    sort_recent: "Sort: Recent",
+    cache_entry_one: "{n} entry",
+    cache_entry_many: "{n} entries",
+    log_one: "{n} log",
+    log_many: "{n} logs",
+    cache_empty_title: "No cached translations yet",
+    cache_empty_sub: "Translations will appear here automatically as you browse.",
+    cache_search_empty_title: "No matching entries",
+    cache_search_empty_sub: "Try a different keyword or clear the search filter.",
+    clear_search: "Clear Search",
+    cache_edit: "Edit entry",
+    cache_delete: "Delete entry",
+    cache_removed: "Cache entry removed",
+    cache_updated: "Cache entry updated",
+    cache_cleared: "Cache cleared",
+    edit_cache_title: "Edit Cache Entry",
+    edit_used_times: "Used {n} times",
+    edit_source: "Source Text",
+    edit_translated: "Translated Text",
+    cancel: "Cancel",
+    save_changes: "Save Changes",
+    confirm_clear_title: "Clear all cached entries?",
+    confirm_clear_message: "This will permanently remove all saved translations from local cache. Future translations will be fetched again.",
+    log_all: "All",
+    log_info: "Info",
+    log_warn: "Warn",
+    log_error: "Error",
+    log_empty_title: "No logs recorded",
+    log_empty_sub: "Activity and translation events will appear here.",
+    log_filter_empty_title: "No logs match this level",
+    log_filter_empty_sub: "Try switching the filter back to All.",
+    logs_cleared: "Logs cleared",
+    toast_page_translated: "Page translated",
+    toast_restored: "Restored original text",
+    toast_disabled: "Translation is disabled on this page",
+    toast_copied: "Copied to clipboard",
+    theme_toast_auto: "Appearance: Follow System",
+    theme_toast_light: "Appearance: Light",
+    theme_toast_dark: "Appearance: Dark",
+    ball_translate: "Translate Page",
+    ball_stop: "Stop Translation",
+    ball_translating: "Translating page...",
+    ball_restore: "Restore original",
+    ball_disabled: "Translation unavailable on this page",
+    ball_settings: "Open Settings",
+    selection_translate: "Translate Selection",
+    selection_result: "Translation Result",
+    selection_copy: "Copy translation",
+    close: "Close",
+    translating: "Translating...",
+    retry: "Retry",
+    cached: "Cached",
+    translated: "Translated",
+    selection_error: "Translation failed. Check your provider configuration.",
+    downloads_sec: "Local Translation",
+    downloads_sec_desc: "Chrome downloads on-device language packs on demand. Each non-English language has one pack shared with English in both directions; translating between two non-English languages needs both packs. Chrome manages these files; they cannot be listed or removed here.",
+    downloads_required_packs: "Required language packs",
+    downloads_pivot_note: "Non-English language pairs are translated via English, so both language packs are required.",
+    downloads_pack_after_detection: "Determined after language detection",
+    downloads_pack_none: "No language pack needed",
+    downloads_packs_title: "Language Packs",
+    downloads_packs_desc: "Download language packs ahead of time; they will be used automatically when translating.",
+    downloads_pack_search_placeholder: "Search languages...",
+    downloads_pack_empty: "No matching language packs",
+    pack_filter_all: "All",
+    pack_filter_downloaded: "Downloaded",
+    pack_filter_not_downloaded: "Not downloaded",
+    downloads_other_models: "Other Models",
+    pack_name: "{lang} language pack",
+    list_separator: ", ",
+    pack_badge_target: "Target language",
+    pack_badge_source: "Source language",
+    pack_status_ready: "Ready",
+    pack_status_not_ready: "Not ready",
+    pack_status_downloading: "Downloading {percent}%",
+    pack_status_checking: "Checking...",
+    pack_status_unsupported: "Not supported",
+    downloads_status_checking: "Checking language pack status...",
+    downloads_status_available: "Language pack ready",
+    downloads_status_downloadable: "Language pack needs to be downloaded or initialized",
+    downloads_status_downloading: "Downloading language pack...",
+    downloads_status_unavailable: "Not supported by Chrome Translate",
+    downloads_detector_missing: "Language detector model not downloaded",
+    downloads_detector_downloading: "Downloading language detector model...",
+    downloads_detector_unavailable: "Language detector is not available",
+    downloads_openai_info: "OpenAI does not require local language packs",
+    downloads_task_detector: "Language detector model",
+    downloads_task_error: "Download failed",
+    action_download: "Download language pack",
+    action_download_pack: "Download",
+    action_download_detector: "Download detector",
+    action_retry: "Retry",
+    ball_downloading: "Downloading language pack...",
+    toast_model_ready: "Language pack downloaded. Click translate to start.",
+    toast_download_failed: "Language pack download failed. Open Downloads to retry.",
+    toast_download_started: "Downloading language pack...",
+    toast_language_detected: "Detected page language: {lang}. Click translate to continue.",
+    toast_pair_unsupported: "This language pair is not supported by Chrome Translate.",
+    reset_done: "Settings reset to default"
   };
-  CtDialog.styles = i$3`
-    :host {
-      display: contents;
-    }
-
-    dialog::backdrop {
-      background: rgba(0, 0, 0, 0.3);
-    }
-
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.static{position:static;}
-.contents{display:contents;}
-.min-h-0{min-height:0;}
-.\\[\\&\\[open\\]\\]-flex[open],
-.flex{display:flex;}
-.flex-\\[0_0_auto\\]{flex:0 0 auto;}
-.flex-1{flex:1 1 0%;}
-.\\[\\&\\[open\\]\\]-flex-col[open],
-.flex-col{flex-direction:column;}
-.items-center{align-items:center;}
-.justify-between{justify-content:space-between;}
-.overflow-hidden{overflow:hidden;}
-.overflow-y-auto{overflow-y:auto;}
-.border-b-1px{border-bottom-width:1px;}
-.border-b-\\[\\#eee\\]{--un-border-opacity:1;--un-border-bottom-opacity:var(--un-border-opacity);border-bottom-color:rgb(238 238 238 / var(--un-border-bottom-opacity));}
-.rounded-\\[12px\\]{border-radius:12px;}
-.border-none{border-style:none;}
-.border-b-solid{border-bottom-style:solid;}
-.p-0{padding:0;}
-.p-20px{padding:20px;}
-.px-20px{padding-left:20px;padding-right:20px;}
-.py-16px{padding-top:16px;padding-bottom:16px;}
-.text-16px{font-size:16px;}
-.text-\\[\\#333\\]{--un-text-opacity:1;color:rgb(51 51 51 / var(--un-text-opacity)) /* #333 */;}
-.font-600{font-weight:600;}
-.shadow-\\[0_16px_48px_rgba\\(0\\,0\\,0\\,\\.2\\)\\]{--un-shadow:0 16px 48px var(--un-shadow-color, rgba(0, 0, 0, .2));box-shadow:var(--un-ring-offset-shadow), var(--un-ring-shadow), var(--un-shadow);};
-  `;
-  __decorateClass$c([
-    n2({ type: String })
-  ], CtDialog.prototype, "title", 2);
-  __decorateClass$c([
-    n2({ type: String })
-  ], CtDialog.prototype, "width", 2);
-  __decorateClass$c([
-    n2({ type: String })
-  ], CtDialog.prototype, "height", 2);
-  __decorateClass$c([
-    e("dialog")
-  ], CtDialog.prototype, "dialogEl", 2);
-  CtDialog = __decorateClass$c([
-    t("ct-dialog")
-  ], CtDialog);
-  var __defProp$a = Object.defineProperty;
-  var __getOwnPropDesc$b = Object.getOwnPropertyDescriptor;
-  var __decorateClass$b = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$b(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$a(target, key, result);
-    return result;
+  const zh = {
+    tab_translate: "翻译设置",
+    tab_general: "通用设置",
+    tab_downloads: "下载管理",
+    tab_cache: "缓存管理",
+    tab_logs: "运行日志",
+    sec_translation: "翻译",
+    sec_translation_desc: "配置翻译语言、翻译模式、显示方式与划词行为。",
+    sec_general: "外观与语言",
+    sec_general_desc: "跟随系统外观或固定主题，并选择界面语言。",
+    reset_desc: "将所有设置恢复为默认值。",
+    ui_theme: "外观主题",
+    ui_theme_desc: "跟随系统浅色/深色设置，或手动固定主题",
+    theme_auto: "跟随系统",
+    theme_light: "浅色",
+    theme_dark: "深色",
+    ui_lang: "界面语言",
+    ui_lang_desc: "设置扩展弹窗与提示信息的显示语言",
+    src_lang: "源语言",
+    dst_lang: "目标语言",
+    trans_mode: "翻译模式",
+    trans_mode_desc: "HTML 模式可保留行内链接与文本格式标签",
+    mode_text: "纯文本",
+    mode_html: "HTML",
+    disp_mode: "显示方式",
+    disp_mode_desc: "在原文下方显示双语对照，或直接替换原文",
+    display_bilingual: "双语",
+    display_replace: "替换",
+    bilingual_style: "双语样式",
+    bilingual_style_desc: "控制译文在原文下方的显示样式。",
+    bilingual_style_accent: "强调线",
+    bilingual_style_plain: "简洁",
+    bilingual_style_card: "卡片",
+    bilingual_style_divider: "分隔线",
+    bilingual_style_custom: "自定义",
+    bilingual_preview: "预览",
+    bilingual_preview_original: "The quick brown fox jumps over the lazy dog.",
+    bilingual_preview_translated: "敏捷的棕色狐狸跳过了懒狗。",
+    bilingual_custom_css: "自定义 CSS",
+    bilingual_custom_css_desc: "只需填写 CSS 声明，无需写选择器；样式会自动限定到双语译文。",
+    bilingual_custom_css_placeholder: "color: #5b6470;\nborder-left-color: #7c3aed;",
+    sel_trans: "划词翻译",
+    sel_trans_desc: "选中网页文本 500ms 后显示快捷翻译按钮",
+    batch_size: "批处理大小",
+    batch_size_desc: "单次翻译请求合并发送的段落数量",
+    sec_provider: "翻译服务",
+    sec_provider_desc: "选择本地 Chrome 内置 AI 或 OpenAI 兼容接口。",
+    active_provider: "当前服务",
+    clear_all: "清空全部",
+    refresh: "刷新",
+    clear: "清空",
+    close_settings: "关闭设置",
+    toggle_theme: "切换主题",
+    reset_config: "重置配置",
+    reset_title: "重置设置",
+    reset_message: "将所有设置恢复为默认值？",
+    reset_confirm: "重置",
+    language_auto: "自动检测",
+    provider_chrome: "Chrome 内置 AI",
+    provider_openai: "OpenAI API",
+    api_key: "API 密钥",
+    base_url: "Base URL",
+    model: "模型",
+    loading_models: "正在加载模型…",
+    temperature: "温度",
+    max_tokens: "最大 Token 数",
+    system_prompt: "系统提示词",
+    show_key: "显示/隐藏 API 密钥",
+    search_cache: "搜索缓存",
+    search_placeholder: "搜索原文或译文...",
+    sort_freq: "排序：频率",
+    sort_recent: "排序：最近",
+    cache_entry_one: "{n} 条",
+    cache_entry_many: "{n} 条",
+    log_one: "{n} 条",
+    log_many: "{n} 条",
+    cache_empty_title: "暂无缓存译文",
+    cache_empty_sub: "浏览网页时翻译结果会自动出现在这里。",
+    cache_search_empty_title: "没有匹配的条目",
+    cache_search_empty_sub: "尝试其他关键词或清空搜索条件。",
+    clear_search: "清空搜索",
+    cache_edit: "编辑条目",
+    cache_delete: "删除条目",
+    cache_removed: "缓存条目已删除",
+    cache_updated: "缓存条目已更新",
+    cache_cleared: "缓存已清空",
+    edit_cache_title: "编辑缓存条目",
+    edit_used_times: "已使用 {n} 次",
+    edit_source: "原文",
+    edit_translated: "译文",
+    cancel: "取消",
+    save_changes: "保存修改",
+    confirm_clear_title: "清空所有缓存条目？",
+    confirm_clear_message: "这将永久删除本地缓存中的所有已保存译文，后续翻译会重新获取。",
+    log_all: "全部",
+    log_info: "信息",
+    log_warn: "警告",
+    log_error: "错误",
+    log_empty_title: "暂无日志",
+    log_empty_sub: "操作与翻译事件会记录在这里。",
+    log_filter_empty_title: "该级别下没有日志",
+    log_filter_empty_sub: "尝试将过滤器切回全部。",
+    logs_cleared: "日志已清空",
+    toast_page_translated: "页面已翻译",
+    toast_restored: "已恢复原文",
+    toast_disabled: "当前页面无法翻译",
+    toast_copied: "已复制到剪贴板",
+    theme_toast_auto: "外观：跟随系统",
+    theme_toast_light: "外观：浅色模式",
+    theme_toast_dark: "外观：深色模式",
+    ball_translate: "翻译页面",
+    ball_stop: "停止翻译",
+    ball_translating: "正在翻译页面...",
+    ball_restore: "恢复原文",
+    ball_disabled: "当前页面无法翻译",
+    ball_settings: "打开设置",
+    selection_translate: "翻译选中文本",
+    selection_result: "翻译结果",
+    selection_copy: "复制译文",
+    close: "关闭",
+    translating: "翻译中...",
+    retry: "重试",
+    cached: "已缓存",
+    translated: "已翻译",
+    selection_error: "翻译失败，请检查服务商配置。",
+    downloads_sec: "本地翻译",
+    downloads_sec_desc: "Chrome 会按需下载本地语言包。每种非英语语言对应一个语言包，与英语双向共用；两个非英语语言互译时需要两个语言包。这些文件由 Chrome 管理，无法在此列出或删除。",
+    downloads_required_packs: "需要的语言包",
+    downloads_pivot_note: "非英语语言互译会经英语中转，因此需要两个语言包。",
+    downloads_pack_after_detection: "检测页面语言后确定",
+    downloads_pack_none: "无需语言包",
+    downloads_packs_title: "语言包",
+    downloads_packs_desc: "可以提前下载语言包，翻译时会自动使用。",
+    downloads_pack_search_placeholder: "搜索语言...",
+    downloads_pack_empty: "没有匹配的语言包",
+    pack_filter_all: "全部",
+    pack_filter_downloaded: "已下载",
+    pack_filter_not_downloaded: "未下载",
+    downloads_other_models: "其他模型",
+    pack_name: "{lang}语言包",
+    list_separator: "、",
+    pack_badge_target: "目标语言",
+    pack_badge_source: "源语言",
+    pack_status_ready: "已就绪",
+    pack_status_not_ready: "未就绪",
+    pack_status_downloading: "下载中 {percent}%",
+    pack_status_checking: "检查中...",
+    pack_status_unsupported: "不支持",
+    downloads_status_checking: "正在检查语言包状态...",
+    downloads_status_available: "语言包已就绪",
+    downloads_status_downloadable: "需要下载或初始化语言包",
+    downloads_status_downloading: "正在下载语言包...",
+    downloads_status_unavailable: "Chrome 翻译不支持该语言对",
+    downloads_detector_missing: "语言检测模型未下载",
+    downloads_detector_downloading: "正在下载语言检测模型...",
+    downloads_detector_unavailable: "语言检测模型不可用",
+    downloads_openai_info: "OpenAI 不需要本地语言包",
+    downloads_task_detector: "语言检测模型",
+    downloads_task_error: "下载失败",
+    action_download: "下载语言包",
+    action_download_pack: "下载",
+    action_download_detector: "下载语言检测模型",
+    action_retry: "重试",
+    ball_downloading: "正在下载语言包...",
+    toast_model_ready: "语言包已下载完成，再次点击即可翻译。",
+    toast_download_failed: "语言包下载失败，请在“下载管理”中重试。",
+    toast_download_started: "正在下载语言包...",
+    toast_language_detected: "已检测页面语言：{lang}，请再次点击翻译。",
+    toast_pair_unsupported: "Chrome 翻译暂不支持该语言对。",
+    reset_done: "设置已恢复默认"
   };
-  let CtConfirm = class extends i {
-    constructor() {
-      super(...arguments);
-      this.title = "";
-      this.message = "";
-      this.confirmText = "Confirm";
-      this.cancelText = "Cancel";
-      this.danger = false;
+  const DICTIONARIES = { en, zh };
+  let currentLocale = "auto";
+  function resolveLocale(locale) {
+    if (locale === "en" || locale === "zh") {
+      return locale;
     }
-    static show(options) {
-      return new Promise((resolve) => {
-        const el = document.createElement("ct-confirm");
-        Object.assign(el, options);
-        el.resolve = resolve;
-        document.body.appendChild(el);
-        void el.updateComplete.then(() => {
-          el.dialogEl?.show();
-        });
-      });
+    const language = (typeof navigator === "undefined" ? "en" : navigator.language || "en").toLowerCase();
+    if (language.startsWith("zh")) {
+      return "zh";
     }
-    onConfirm() {
-      this.resolve(true);
-      this.remove();
+    return "en";
+  }
+  function getLocale() {
+    return currentLocale;
+  }
+  function setLocale(locale) {
+    currentLocale = locale;
+  }
+  function t(key, params) {
+    const dictionary = DICTIONARIES[resolveLocale(currentLocale)];
+    let message = dictionary[key] ?? en[key] ?? key;
+    if (params) {
+      for (const [name, value] of Object.entries(params)) {
+        message = message.replaceAll(`{${name}}`, String(value));
+      }
     }
-    onCancel() {
-      this.resolve(false);
-      this.remove();
-    }
-    render() {
-      const dangerStyle = this.danger ? "--ct-btn-color:#e74c3c;--ct-btn-border:#e74c3c;--ct-btn-hover-bg:#e74c3c;--ct-btn-hover-color:#fff" : "";
-      return x`
-      <ct-dialog
-        .title=${this.title}
-        width="360px"
-        height="fit-content"
-        @ct-close=${this.onCancel}
-      >
-        <div class="text-14px text-[#555] leading-[1.5]">
-          ${this.message}
-        </div>
-        <div class="flex items-center justify-end gap-8px mt-16px">
-          <ct-button
-            size="md" variant="outlined"
-            @click=${this.onCancel}
-          >${this.cancelText}</ct-button>
-          <ct-button
-            size="md"
-            variant=${this.danger ? "outlined" : "filled"}
-            style=${dangerStyle}
-            @click=${this.onConfirm}
-          >${this.confirmText}</ct-button>
-        </div>
-      </ct-dialog>
-    `;
-    }
-  };
-  CtConfirm.styles = i$3`
-    :host {
-      all: initial;
-      display: contents;
-    }
-
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.static{position:static;}
-.mt-16px{margin-top:16px;}
-.contents{display:contents;}
-.flex{display:flex;}
-.items-center{align-items:center;}
-.justify-end{justify-content:flex-end;}
-.gap-8px{gap:8px;}
-.text-14px{font-size:14px;}
-.text-\\[\\#555\\]{--un-text-opacity:1;color:rgb(85 85 85 / var(--un-text-opacity)) /* #555 */;}
-.leading-\\[1\\.5\\]{line-height:1.5;};
-  `;
-  __decorateClass$b([
-    n2({ type: String })
-  ], CtConfirm.prototype, "title", 2);
-  __decorateClass$b([
-    n2({ type: String })
-  ], CtConfirm.prototype, "message", 2);
-  __decorateClass$b([
-    n2({ type: String })
-  ], CtConfirm.prototype, "confirmText", 2);
-  __decorateClass$b([
-    n2({ type: String })
-  ], CtConfirm.prototype, "cancelText", 2);
-  __decorateClass$b([
-    n2({ type: Boolean })
-  ], CtConfirm.prototype, "danger", 2);
-  __decorateClass$b([
-    e("ct-dialog")
-  ], CtConfirm.prototype, "dialogEl", 2);
-  CtConfirm = __decorateClass$b([
-    t("ct-confirm")
-  ], CtConfirm);
-  const languageIcon = b`<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12.87 15.07l-2.54-2.51.03-.03c1.74-1.94 2.98-4.17 3.71-6.53H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>`;
-  const checkIcon = b`<svg viewBox="0 0 1024 1024" width="10" height="10"><path fill="currentColor" d="M406.656 706.944 195.84 496.256a32 32 0 1 0-45.248 45.248l256 256 512-512a32 32 0 0 0-45.248-45.248L406.592 706.944z"/></svg>`;
-  const refreshIcon = b`<svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M17.65 6.35A7.958 7.958 0 0 0 12 4C7.58 4 4.01 7.58 4.01 12S7.58 20 12 20c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>`;
-  const settingIcon = b`<svg viewBox="0 0 1024 1024" width="20" height="20"><path fill="currentColor" d="M600.704 64a32 32 0 0 1 30.464 22.208l35.2 109.376c14.784 7.232 28.928 15.36 42.432 24.512l112.384-24.192a32 32 0 0 1 34.432 15.36L944.32 364.8a32 32 0 0 1-4.032 37.504l-77.12 85.12a357.12 357.12 0 0 1 0 49.024l77.12 85.248a32 32 0 0 1 4.032 37.504l-88.704 153.6a32 32 0 0 1-34.432 15.296L708.8 803.904c-13.44 9.088-27.648 17.28-42.368 24.512l-35.264 109.376A32 32 0 0 1 600.704 960H423.296a32 32 0 0 1-30.464-22.208L357.696 828.48a351.616 351.616 0 0 1-42.56-24.64l-112.32 24.256a32 32 0 0 1-34.432-15.36L79.68 659.2a32 32 0 0 1 4.032-37.504l77.12-85.248a357.12 357.12 0 0 1 0-48.896l-77.12-85.248A32 32 0 0 1 79.68 364.8l88.704-153.6a32 32 0 0 1 34.432-15.296l112.32 24.256c13.568-9.152 27.776-17.408 42.56-24.64l35.2-109.312A32 32 0 0 1 423.232 64H600.64zm-23.424 64H446.72l-36.352 113.088-24.512 11.968a294.113 294.113 0 0 0-34.816 20.096l-22.656 15.36-116.224-25.088-65.28 113.152 79.68 88.192-1.92 27.136a293.12 293.12 0 0 0 0 40.192l1.92 27.136-79.808 88.192 65.344 113.152 116.224-25.024 22.656 15.296a294.113 294.113 0 0 0 34.816 20.096l24.512 11.968L446.72 896h130.688l36.48-113.152 24.448-11.904a288.282 288.282 0 0 0 34.752-20.096l22.592-15.296 116.288 25.024 65.28-113.152-79.744-88.192 1.92-27.136a293.12 293.12 0 0 0 0-40.256l-1.92-27.136 79.808-88.128-65.344-113.152-116.288 24.96-22.592-15.232a287.616 287.616 0 0 0-34.752-20.096l-24.448-11.904L577.344 128zM512 320a192 192 0 1 1 0 384 192 192 0 0 1 0-384m0 64a128 128 0 1 0 0 256 128 128 0 0 0 0-256"/></svg>`;
-  const closeIcon = b`<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
-  const LANGUAGES = [
-{ label: "EN", value: "en" },
-    { label: "ZH-CN", value: "zh-CN" },
-    { label: "ZH-TW", value: "zh-TW" },
-    { label: "ES", value: "es" },
-    { label: "FR", value: "fr" },
-    { label: "DE", value: "de" },
-    { label: "JA", value: "ja" },
-    { label: "KO", value: "ko" },
-    { label: "RU", value: "ru" },
-    { label: "AR", value: "ar" },
-    { label: "PT", value: "pt" },
-    { label: "IT", value: "it" },
-{ label: "HI", value: "hi" },
-    { label: "BN", value: "bn" },
-    { label: "UR", value: "ur" },
-    { label: "TH", value: "th" },
-    { label: "VI", value: "vi" },
-    { label: "ID", value: "id" },
-    { label: "MS", value: "ms" },
-    { label: "TL", value: "fil" },
-    { label: "TA", value: "ta" },
-    { label: "TE", value: "te" },
-    { label: "ML", value: "ml" },
-    { label: "KN", value: "kn" },
-    { label: "MR", value: "mr" },
-    { label: "NE", value: "ne" },
-    { label: "MY", value: "my" },
-    { label: "SI", value: "si" },
-{ label: "NL", value: "nl" },
-    { label: "PL", value: "pl" },
-    { label: "TR", value: "tr" },
-    { label: "EL", value: "el" },
-    { label: "SV", value: "sv" },
-    { label: "DA", value: "da" },
-    { label: "NO", value: "no" },
-    { label: "FI", value: "fi" },
-    { label: "HU", value: "hu" },
-    { label: "CS", value: "cs" },
-    { label: "SK", value: "sk" },
-    { label: "SL", value: "sl" },
-    { label: "HR", value: "hr" },
-    { label: "SR", value: "sr" },
-    { label: "RO", value: "ro" },
-    { label: "BG", value: "bg" },
-    { label: "UK", value: "uk" },
-    { label: "LV", value: "lv" },
-    { label: "LT", value: "lt" },
-    { label: "ET", value: "et" },
-{ label: "FA", value: "fa" },
-    { label: "SW", value: "sw" },
-    { label: "AF", value: "af" },
-    { label: "HE", value: "he" },
-{ label: "CA", value: "ca" },
-    { label: "GL", value: "gl" },
-    { label: "IS", value: "is" },
-    { label: "MK", value: "mk" },
-    { label: "KA", value: "ka" },
-    { label: "KK", value: "kk" },
-    { label: "MN", value: "mn" }
-  ];
-  /**
-   * @license
-   * Copyright 2018 Google LLC
-   * SPDX-License-Identifier: BSD-3-Clause
-   */
-  const o = (o2) => o2 ?? E;
-  var __defProp$9 = Object.defineProperty;
-  var __getOwnPropDesc$a = Object.getOwnPropertyDescriptor;
-  var __decorateClass$a = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$a(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$9(target, key, result);
-    return result;
-  };
-  let CtInput = class extends i {
-    constructor() {
-      super(...arguments);
-      this.value = "";
-      this.type = "text";
-      this.placeholder = "";
-      this.label = "";
-      this.helpText = "";
-      this.error = "";
-      this.disabled = false;
-      this.readonly = false;
-      this.min = void 0;
-      this.max = void 0;
-      this.step = void 0;
-    }
-    onChange(e2) {
-      const value = e2.target.value;
-      emitCtEvent(this, "ct-change", { value });
-    }
-    onInput(e2) {
-      const value = e2.target.value;
-      emitCtEvent(this, "ct-input", { value });
-    }
-    render() {
-      return x`
-      <label part="root" class="flex flex-col gap-4px">
-        ${this.label ? x`<span part="label" class="text-12px text-[#888] font-500">${this.label}</span>` : ""}
-        <input
-          part="input"
-          type=${this.type}
-          class="px-12px py-8px border-1px border-solid border-[#ddd] rounded-[6px] text-13px text-[#333] bg-[#fafafa] outline-none transition-colors transition-duration-0.2s w-full box-border focus:border-[#00c4b6] focus:bg-[#fff] disabled:op-70 disabled:cursor-default"
-          .value=${this.value}
-          placeholder=${o(this.placeholder || void 0)}
-          ?disabled=${this.disabled}
-          ?readonly=${this.readonly}
-          min=${o(this.min)}
-          max=${o(this.max)}
-          step=${o(this.step)}
-          @change=${this.onChange}
-          @input=${this.onInput}
-        >
-        ${this.helpText ? x`<span part="help" class="text-11px text-[#888]">${this.helpText}</span>` : ""}
-        ${this.error ? x`<span part="error" class="text-11px text-[#e74c3c]">${this.error}</span>` : ""}
-      </label>
-    `;
-    }
-  };
-  CtInput.styles = i$3`
-    :host {
-      display: block;
-    }
-
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.static{position:static;}
-.box-border{box-sizing:border-box;}
-.block{display:block;}
-.w-full{width:100%;}
-.flex{display:flex;}
-.flex-col{flex-direction:column;}
-.disabled\\:cursor-default:disabled{cursor:default;}
-.gap-4px{gap:4px;}
-.border-1px{border-width:1px;}
-.border-\\[\\#ddd\\]{--un-border-opacity:1;border-color:rgb(221 221 221 / var(--un-border-opacity));}
-.focus\\:border-\\[\\#00c4b6\\]:focus{--un-border-opacity:1;border-color:rgb(0 196 182 / var(--un-border-opacity));}
-.rounded-\\[6px\\]{border-radius:6px;}
-.border-solid{border-style:solid;}
-.bg-\\[\\#fafafa\\]{--un-bg-opacity:1;background-color:rgb(250 250 250 / var(--un-bg-opacity)) /* #fafafa */;}
-.focus\\:bg-\\[\\#fff\\]:focus{--un-bg-opacity:1;background-color:rgb(255 255 255 / var(--un-bg-opacity)) /* #fff */;}
-.px-12px{padding-left:12px;padding-right:12px;}
-.py-8px{padding-top:8px;padding-bottom:8px;}
-.text-11px{font-size:11px;}
-.text-12px{font-size:12px;}
-.text-13px{font-size:13px;}
-.text-\\[\\#333\\]{--un-text-opacity:1;color:rgb(51 51 51 / var(--un-text-opacity)) /* #333 */;}
-.text-\\[\\#888\\]{--un-text-opacity:1;color:rgb(136 136 136 / var(--un-text-opacity)) /* #888 */;}
-.text-\\[\\#e74c3c\\]{--un-text-opacity:1;color:rgb(231 76 60 / var(--un-text-opacity)) /* #e74c3c */;}
-.font-500{font-weight:500;}
-.disabled\\:op-70:disabled{opacity:0.7;}
-.outline-none{outline:2px solid transparent;outline-offset:2px;}
-.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-duration-0\\.2s{transition-duration:0.2s;};
-  `;
-  __decorateClass$a([
-    n2({ type: String })
-  ], CtInput.prototype, "value", 2);
-  __decorateClass$a([
-    n2({ type: String })
-  ], CtInput.prototype, "type", 2);
-  __decorateClass$a([
-    n2({ type: String })
-  ], CtInput.prototype, "placeholder", 2);
-  __decorateClass$a([
-    n2({ type: String })
-  ], CtInput.prototype, "label", 2);
-  __decorateClass$a([
-    n2({ type: String })
-  ], CtInput.prototype, "helpText", 2);
-  __decorateClass$a([
-    n2({ type: String })
-  ], CtInput.prototype, "error", 2);
-  __decorateClass$a([
-    n2({ type: Boolean })
-  ], CtInput.prototype, "disabled", 2);
-  __decorateClass$a([
-    n2({ type: Boolean })
-  ], CtInput.prototype, "readonly", 2);
-  __decorateClass$a([
-    n2({ type: Number })
-  ], CtInput.prototype, "min", 2);
-  __decorateClass$a([
-    n2({ type: Number })
-  ], CtInput.prototype, "max", 2);
-  __decorateClass$a([
-    n2({ type: Number })
-  ], CtInput.prototype, "step", 2);
-  CtInput = __decorateClass$a([
-    t("ct-input")
-  ], CtInput);
-  var __defProp$8 = Object.defineProperty;
-  var __getOwnPropDesc$9 = Object.getOwnPropertyDescriptor;
-  var __decorateClass$9 = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$9(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$8(target, key, result);
-    return result;
-  };
-  let CtSelect = class extends i {
-    constructor() {
-      super(...arguments);
-      this.uid = `cs-${Math.random().toString(36).slice(2, 8)}`;
-      this.value = "";
-      this.options = [];
-      this.placeholder = "Select…";
-      this.disabled = false;
-      this.loading = false;
-      this.error = "";
-      this.dropdownOpen = false;
-      this.dropup = false;
-      this.highlightIndex = -1;
-      this.onDocumentMouseDown = (e2) => {
-        if (!this.dropdownOpen) {
+    return message;
+  }
+  function applyI18n(root) {
+    root.querySelectorAll("[data-i18n]").forEach((el) => {
+      setText(el, t(el.dataset.i18n));
+    });
+    root.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      el.placeholder = t(el.dataset.i18nPlaceholder);
+    });
+    root.querySelectorAll("[data-i18n-title]").forEach((el) => {
+      const text = t(el.dataset.i18nTitle);
+      el.setAttribute("title", text);
+      if (el.hasAttribute("aria-label")) {
+        el.setAttribute("aria-label", text);
+      }
+    });
+    root.querySelectorAll("[data-i18n-aria-label]").forEach((el) => {
+      el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+    });
+  }
+  class AppController {
+    constructor(options = {}) {
+      this.openaiProvider = new OpenAITranslator();
+      this.listeners = new Set();
+      this.detectedFrom = null;
+      this.detectionPromise = null;
+      this.destroyed = false;
+      this.lastDownloadSignature = "";
+      this.modelStatusRequestId = 0;
+      this.packStatusRequestId = 0;
+      this.onDocumentMouseDown = (e) => {
+        clearTimeout(this.selectionTimer);
+        if (this.state.selection.phase === "hidden") {
           return;
         }
-        const path = e2.composedPath();
-        const inDropdown = path.some((el) => el instanceof Element && el.getAttribute("data-dropdown") === this.uid);
-        if (!inDropdown) {
-          this.dropdownOpen = false;
+        if (this.isEventInsideHost(e)) {
+          return;
+        }
+        this.hideSelection();
+      };
+      this.onDocumentMouseUp = (e) => {
+        if (this.state.selection.phase !== "hidden") {
+          return;
+        }
+        if (!this.state.config.selectionTranslate) {
+          return;
+        }
+        if (this.isEventInsideHost(e)) {
+          return;
+        }
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || !sel.rangeCount) {
+          return;
+        }
+        const text = sel.toString().trim();
+        if (!text || text.length > 2e3) {
+          return;
+        }
+        const rect = sel.getRangeAt(0).getBoundingClientRect();
+        if (!rect || rect.width === 0 && rect.height === 0) {
+          return;
+        }
+        const cursorX = e.clientX;
+        const cursorY = e.clientY;
+        clearTimeout(this.selectionTimer);
+        this.selectionTimer = setTimeout(() => {
+          this.state.selection.selectedText = text;
+          const vw = document.documentElement.clientWidth || window.innerWidth;
+          const vh = document.documentElement.clientHeight || window.innerHeight;
+          const buttonSize = 40;
+          const margin = 6;
+          const offset = 8;
+          this.state.selection.posX = clamp(cursorX + offset, margin, Math.max(margin, vw - buttonSize - margin));
+          this.state.selection.posY = clamp(cursorY + offset, margin, Math.max(margin, vh - buttonSize - margin));
+          this.state.selection.phase = "button";
+          logger.info(`Selection translate button shown (${text.length} chars)`);
+          this.notify();
+        }, 500);
+      };
+      this.onDocumentKeyDown = (e) => {
+        if (e.key !== "Escape") {
+          return;
+        }
+        if (this.state.confirm.open) {
+          this.closeConfirm();
+        } else if (this.state.edit.open) {
+          this.closeEdit();
+        } else if (this.state.settingsOpen) {
+          this.closeSettings();
+        } else if (this.state.selection.phase !== "hidden") {
+          this.hideSelection();
         }
       };
+      this.onViewportChange = () => {
+        clearTimeout(this.selectionTimer);
+        if (this.state.selection.phase !== "hidden") {
+          this.hideSelection();
+        }
+      };
+      const config = options.config ?? loadConfig();
+      this.host = options.host;
+      const initialDownloads = downloadManager.getTasks();
+      const activeDownloads = initialDownloads.filter((task) => task.status === "downloading");
+      this.lastDownloadSignature = initialDownloads.map((task) => `${task.id}:${task.status}`).join("|");
+      this.state = {
+        config,
+        uiLocale: config.uiLocale,
+        activeTab: "translate",
+        settingsOpen: false,
+        cacheSearch: "",
+        cacheSort: "freq",
+        packSearch: "",
+        packFilter: "all",
+        logFilter: "ALL",
+        edit: { open: false, key: "", from: "", to: "", text: "", value: "", freq: 0 },
+        confirm: { open: false, title: "", message: "", confirmText: "", cancelText: "", danger: false },
+        toast: { visible: false, message: "" },
+        ball: {
+          busy: false,
+          translated: false,
+          disabled: false,
+          downloading: activeDownloads.length > 0,
+          downloadPercent: activeDownloads.length > 0 ? Math.max(...activeDownloads.map((task) => task.percent)) : 0
+        },
+        selection: {
+          phase: "hidden",
+          selectedText: "",
+          translatedText: "",
+          loading: false,
+          error: "",
+          posX: 0,
+          posY: 0,
+          cached: false,
+          from: "",
+          to: ""
+        },
+        models: { list: [], loading: false, error: "" },
+        apiKeyVisible: false,
+        cacheVersion: 0,
+        logVersion: 0,
+        downloads: initialDownloads,
+        modelStatus: {
+          loading: false,
+          provider: config.provider,
+          from: config.language.from,
+          to: config.language.to,
+          availability: "unknown"
+        },
+        packAvailability: {
+          loading: false,
+          checked: false,
+          byLang: {}
+        }
+      };
+      setLocale(config.uiLocale);
+      this.openaiProvider.updateConfig(config.openai);
+      this.bindDocumentEvents();
+      this.unsubscribeDownloads = downloadManager.subscribe(() => this.onDownloadsChange());
+      void this.initTranslate();
     }
-    get label() {
-      if (this.loading) {
-        return "Loading…";
-      }
-      const selected = this.options.find((o2) => o2.value === this.value);
-      return selected?.label ?? this.placeholder;
+    subscribe(listener) {
+      this.listeners.add(listener);
+      return () => this.listeners.delete(listener);
     }
-    connectedCallback() {
-      super.connectedCallback();
-      document.addEventListener("mousedown", this.onDocumentMouseDown);
-    }
-    disconnectedCallback() {
-      super.disconnectedCallback();
-      document.removeEventListener("mousedown", this.onDocumentMouseDown);
-    }
-    toggle() {
-      if (this.disabled) {
+    notify() {
+      if (this.destroyed) {
         return;
       }
-      if (!this.dropdownOpen) {
-        const trigger = this.renderRoot.querySelector(".trigger");
-        const rect = trigger.getBoundingClientRect();
-        this.dropup = window.innerHeight - rect.bottom < 200;
-        this.highlightIndex = Math.max(0, this.options.findIndex((o2) => o2.value === this.value));
-      }
-      this.dropdownOpen = !this.dropdownOpen;
-    }
-    select(value) {
-      this.dropdownOpen = false;
-      if (value !== this.value) {
-        emitCtEvent(this, "ct-change", { value });
+      for (const listener of this.listeners) {
+        listener();
       }
     }
-    onKeydown(e2) {
-      if (!this.dropdownOpen) {
+    save() {
+      saveConfig(this.state.config);
+    }
+    get translator() {
+      return this.renderer?.instance.translator;
+    }
+    async initTranslate() {
+      const options = {
+        from: this.state.config.language.from || "auto",
+        to: this.state.config.language.to || normalizeLanguageTag(navigator.languages[0]) || "en"
+      };
+      const ctrl = await useTranslate(options);
+      if (this.destroyed) {
         return;
       }
-      switch (e2.key) {
-        case "ArrowDown":
-          e2.preventDefault();
-          this.highlightIndex = Math.min(this.highlightIndex + 1, this.options.length - 1);
-          break;
-        case "ArrowUp":
-          e2.preventDefault();
-          this.highlightIndex = Math.max(this.highlightIndex - 1, 0);
-          break;
-        case "Enter":
-        case " ":
-          e2.preventDefault();
-          if (this.highlightIndex >= 0) {
-            this.select(this.options[this.highlightIndex].value);
+      this.renderer = ctrl;
+      this.state.cache = ctrl.instance.translateCache;
+      ctrl.instance.useHTML = this.state.config.mode === "html";
+      ctrl.instance.batchSize = this.state.config.batchSize;
+      ctrl.instance.mode = this.state.config.displayMode;
+      ctrl.instance.bilingualStyle = this.state.config.bilingualStyle;
+      ctrl.instance.bilingualCustomCss = this.state.config.bilingualCustomCss;
+      ctrl.instance.onBusyChange = (busy) => {
+        const wasBusy = this.state.ball.busy;
+        this.state.ball.busy = busy;
+        if (wasBusy && !busy && this.state.ball.translated) {
+          this.showToast(t("toast_page_translated"));
+        }
+        this.notify();
+      };
+      const translator = ctrl.instance.translator;
+      translator.registerProvider("openai", this.openaiProvider);
+      if (this.state.config.provider === "openai") {
+        translator.setProvider("openai");
+      }
+      if (!this.state.config.language.to) {
+        this.state.config.language = { ...this.state.config.language, to: ctrl.instance.language.to };
+      }
+      this.updateDisabled();
+      this.state.ball.busy = ctrl.isBusy();
+      this.cleanupUrlWatch = useWatchUrlChange((newUrl, oldUrl) => {
+        if (newUrl === oldUrl) {
+          return;
+        }
+        this.detectedFrom = null;
+        if (!this.state.ball.translated) {
+          return;
+        }
+        void (async () => {
+          if (this.state.config.language.from === "auto") {
+            const detected = await this.resolvePageLanguage(false);
+            if (!detected || this.destroyed || !this.state.ball.translated) {
+              return;
+            }
           }
-          break;
-        case "Escape":
-          this.dropdownOpen = false;
-          break;
+          ctrl.instance.clearElements();
+          ctrl.start();
+          this.state.ball.busy = ctrl.isBusy();
+          this.notify();
+        })();
+      });
+      logger.info(`Translation engine initialized, from=${options.from ?? "auto"}, to=${options.to}`);
+      this.notify();
+    }
+    updateDisabled() {
+      const language = this.renderer?.instance.language;
+      const from = language?.from ?? this.state.config.language.from;
+      const to = language?.to ?? this.state.config.language.to;
+      this.state.ball.disabled = !to || !!from && from !== "auto" && from === to;
+    }
+    getChromeTranslator() {
+      const provider = this.translator?.getProvider("chrome");
+      return provider instanceof ChromeTranslator ? provider : void 0;
+    }
+    detectPageLanguage(allowDownload) {
+      const translator = this.translator;
+      if (!translator) {
+        return Promise.reject(new Error("Translation engine not initialized"));
       }
-    }
-    render() {
-      return x`
-      <div class="relative" data-dropdown=${this.uid} part="root">
-        <button
-          part="trigger"
-          class="trigger w-full px-12px py-10px border-1px border-solid border-[#ddd] rounded-[8px] bg-[#f8f8f8] cursor-pointer text-13px text-[#333] flex items-center justify-between gap-4px transition-colors transition-duration-0.2s box-border disabled:op-70 disabled:cursor-default hover:border-[#00c4b6] disabled:hover:border-[#ddd]"
-          ?disabled=${this.disabled || this.loading}
-          @click=${this.toggle}
-          aria-haspopup="listbox"
-          aria-expanded=${this.dropdownOpen}
-        >
-          ${this.label}
-          <span part="arrow" class="text-10px text-[#999]" style="transition: transform 0.2s; transform: ${this.dropdownOpen ? "rotate(180deg)" : "none"}">▾</span>
-        </button>
-
-        ${this.error ? x`<div part="error" class="text-11px text-[#e74c3c] lh-[1.4] pt-2px">${this.error}</div>` : ""}
-
-        ${!this.disabled && !this.loading && this.dropdownOpen && this.options.length > 0 ? x`
-          <div
-            part="dropdown"
-            class="absolute left-0 right-0 bg-[#fff] border-1px border-solid border-[#ddd] rounded-[8px] shadow-[0_8px_24px_rgba(0,0,0,.12)] max-h-200px overflow-y-auto z-10 ${this.dropup ? "top-auto bottom-[calc(100%+4px)]" : "top-[calc(100%+4px)]"}"
-            role="listbox"
-            @keydown=${this.onKeydown}
-          >
-            ${this.options.map((o2, i2) => x`
-              <div
-                part="option"
-                class="px-12px py-8px cursor-pointer text-13px text-[#555] transition-colors transition-duration-0.15s hover:bg-[#f0f0f0] ${i2 === this.highlightIndex ? "bg-[#f0f0f0]" : ""} ${o2.value === this.value ? "text-[#00c4b6]! font-600 bg-[#f0fdfb]" : ""}"
-                role="option"
-                aria-selected=${o2.value === this.value}
-                @click=${() => this.select(o2.value)}
-                @mouseenter=${() => {
-      this.highlightIndex = i2;
-    }}
-              >${o2.label}</div>
-            `)}
-          </div>
-        ` : E}
-      </div>
-    `;
-    }
-  };
-  CtSelect.styles = i$3`
-    :host {
-      display: block;
-    }
-
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.absolute{position:absolute;}
-.relative{position:relative;}
-.static{position:static;}
-.bottom-\\[calc\\(100\\%\\+4px\\)\\]{bottom:calc(100% + 4px);}
-.left-0{left:0;}
-.right-0{right:0;}
-.top-\\[calc\\(100\\%\\+4px\\)\\]{top:calc(100% + 4px);}
-.top-auto{top:auto;}
-.z-10{z-index:10;}
-.box-border{box-sizing:border-box;}
-.block{display:block;}
-.max-h-200px{max-height:200px;}
-.w-full{width:100%;}
-.flex{display:flex;}
-.transform{transform:translateX(var(--un-translate-x)) translateY(var(--un-translate-y)) translateZ(var(--un-translate-z)) rotate(var(--un-rotate)) rotateX(var(--un-rotate-x)) rotateY(var(--un-rotate-y)) rotateZ(var(--un-rotate-z)) skewX(var(--un-skew-x)) skewY(var(--un-skew-y)) scaleX(var(--un-scale-x)) scaleY(var(--un-scale-y)) scaleZ(var(--un-scale-z));}
-.disabled\\:cursor-default:disabled{cursor:default;}
-.cursor-pointer{cursor:pointer;}
-.items-center{align-items:center;}
-.justify-between{justify-content:space-between;}
-.gap-4px{gap:4px;}
-.overflow-y-auto{overflow-y:auto;}
-.border-1px{border-width:1px;}
-.border-\\[\\#ddd\\]{--un-border-opacity:1;border-color:rgb(221 221 221 / var(--un-border-opacity));}
-.hover\\:border-\\[\\#00c4b6\\]:hover{--un-border-opacity:1;border-color:rgb(0 196 182 / var(--un-border-opacity));}
-.disabled\\:hover\\:border-\\[\\#ddd\\]:hover:disabled{--un-border-opacity:1;border-color:rgb(221 221 221 / var(--un-border-opacity));}
-.rounded-\\[8px\\]{border-radius:8px;}
-.border-solid{border-style:solid;}
-.bg-\\[\\#f0f0f0\\]{--un-bg-opacity:1;background-color:rgb(240 240 240 / var(--un-bg-opacity)) /* #f0f0f0 */;}
-.bg-\\[\\#f0fdfb\\]{--un-bg-opacity:1;background-color:rgb(240 253 251 / var(--un-bg-opacity)) /* #f0fdfb */;}
-.bg-\\[\\#f8f8f8\\]{--un-bg-opacity:1;background-color:rgb(248 248 248 / var(--un-bg-opacity)) /* #f8f8f8 */;}
-.bg-\\[\\#fff\\]{--un-bg-opacity:1;background-color:rgb(255 255 255 / var(--un-bg-opacity)) /* #fff */;}
-.hover\\:bg-\\[\\#f0f0f0\\]:hover{--un-bg-opacity:1;background-color:rgb(240 240 240 / var(--un-bg-opacity)) /* #f0f0f0 */;}
-.px-12px{padding-left:12px;padding-right:12px;}
-.py-10px{padding-top:10px;padding-bottom:10px;}
-.py-8px{padding-top:8px;padding-bottom:8px;}
-.pt-2px{padding-top:2px;}
-.text-10px{font-size:10px;}
-.text-11px{font-size:11px;}
-.text-13px{font-size:13px;}
-.text-\\[\\#00c4b6\\]\\!{--un-text-opacity:1 !important;color:rgb(0 196 182 / var(--un-text-opacity)) /* #00c4b6 */ !important;}
-.text-\\[\\#333\\]{--un-text-opacity:1;color:rgb(51 51 51 / var(--un-text-opacity)) /* #333 */;}
-.text-\\[\\#555\\]{--un-text-opacity:1;color:rgb(85 85 85 / var(--un-text-opacity)) /* #555 */;}
-.text-\\[\\#999\\]{--un-text-opacity:1;color:rgb(153 153 153 / var(--un-text-opacity)) /* #999 */;}
-.text-\\[\\#e74c3c\\]{--un-text-opacity:1;color:rgb(231 76 60 / var(--un-text-opacity)) /* #e74c3c */;}
-.font-600{font-weight:600;}
-.lh-\\[1\\.4\\]{line-height:1.4;}
-.disabled\\:op-70:disabled{opacity:0.7;}
-.shadow-\\[0_8px_24px_rgba\\(0\\,0\\,0\\,\\.12\\)\\]{--un-shadow:0 8px 24px var(--un-shadow-color, rgba(0, 0, 0, .12));box-shadow:var(--un-ring-offset-shadow), var(--un-ring-shadow), var(--un-shadow);}
-.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-duration-0\\.15s{transition-duration:0.15s;}
-.transition-duration-0\\.2s{transition-duration:0.2s;};
-  `;
-  __decorateClass$9([
-    n2({ type: String })
-  ], CtSelect.prototype, "value", 2);
-  __decorateClass$9([
-    n2({ type: Array })
-  ], CtSelect.prototype, "options", 2);
-  __decorateClass$9([
-    n2({ type: String })
-  ], CtSelect.prototype, "placeholder", 2);
-  __decorateClass$9([
-    n2({ type: Boolean })
-  ], CtSelect.prototype, "disabled", 2);
-  __decorateClass$9([
-    n2({ type: Boolean })
-  ], CtSelect.prototype, "loading", 2);
-  __decorateClass$9([
-    n2({ type: String })
-  ], CtSelect.prototype, "error", 2);
-  __decorateClass$9([
-    r()
-  ], CtSelect.prototype, "dropdownOpen", 2);
-  __decorateClass$9([
-    r()
-  ], CtSelect.prototype, "dropup", 2);
-  __decorateClass$9([
-    r()
-  ], CtSelect.prototype, "highlightIndex", 2);
-  CtSelect = __decorateClass$9([
-    t("ct-select")
-  ], CtSelect);
-  var __defProp$7 = Object.defineProperty;
-  var __getOwnPropDesc$8 = Object.getOwnPropertyDescriptor;
-  var __decorateClass$8 = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$8(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$7(target, key, result);
-    return result;
-  };
-  let CtTextarea = class extends i {
-    constructor() {
-      super(...arguments);
-      this.value = "";
-      this.placeholder = "";
-      this.label = "";
-      this.helpText = "";
-      this.error = "";
-      this.disabled = false;
-      this.readonly = false;
-      this.rows = void 0;
-      this.minLength = void 0;
-      this.maxLength = void 0;
-    }
-    onChange(e2) {
-      const value = e2.target.value;
-      emitCtEvent(this, "ct-change", { value });
-    }
-    onInput(e2) {
-      const value = e2.target.value;
-      emitCtEvent(this, "ct-input", { value });
-    }
-    render() {
-      return x`
-      <label part="root" class="flex flex-col gap-4px">
-        ${this.label ? x`<span part="label" class="text-12px text-[#888] font-500">${this.label}</span>` : ""}
-        <textarea
-          part="textarea"
-          class="px-12px py-8px border-1px border-solid border-[#ddd] rounded-[6px] text-13px text-[#333] bg-[#fafafa] outline-none transition-colors transition-duration-0.2s w-full min-h-120px box-border resize-y font-inherit focus:border-[#00c4b6] focus:bg-[#fff] disabled:op-70 disabled:cursor-default"
-          .value=${this.value}
-          placeholder=${o(this.placeholder || void 0)}
-          ?disabled=${this.disabled}
-          ?readonly=${this.readonly}
-          rows=${o(this.rows)}
-          minlength=${o(this.minLength)}
-          maxlength=${o(this.maxLength)}
-          @change=${this.onChange}
-          @input=${this.onInput}
-        ></textarea>
-        ${this.helpText ? x`<span part="help" class="text-11px text-[#888]">${this.helpText}</span>` : ""}
-        ${this.error ? x`<span part="error" class="text-11px text-[#e74c3c]">${this.error}</span>` : ""}
-      </label>
-    `;
-    }
-  };
-  CtTextarea.styles = i$3`
-    :host {
-      display: block;
-    }
-
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.static{position:static;}
-.box-border{box-sizing:border-box;}
-.block{display:block;}
-.min-h-120px{min-height:120px;}
-.w-full{width:100%;}
-.flex{display:flex;}
-.flex-col{flex-direction:column;}
-.disabled\\:cursor-default:disabled{cursor:default;}
-.resize-y{resize:vertical;}
-.gap-4px{gap:4px;}
-.border-1px{border-width:1px;}
-.border-\\[\\#ddd\\]{--un-border-opacity:1;border-color:rgb(221 221 221 / var(--un-border-opacity));}
-.focus\\:border-\\[\\#00c4b6\\]:focus{--un-border-opacity:1;border-color:rgb(0 196 182 / var(--un-border-opacity));}
-.rounded-\\[6px\\]{border-radius:6px;}
-.border-solid{border-style:solid;}
-.bg-\\[\\#fafafa\\]{--un-bg-opacity:1;background-color:rgb(250 250 250 / var(--un-bg-opacity)) /* #fafafa */;}
-.focus\\:bg-\\[\\#fff\\]:focus{--un-bg-opacity:1;background-color:rgb(255 255 255 / var(--un-bg-opacity)) /* #fff */;}
-.px-12px{padding-left:12px;padding-right:12px;}
-.py-8px{padding-top:8px;padding-bottom:8px;}
-.text-11px{font-size:11px;}
-.text-12px{font-size:12px;}
-.text-13px{font-size:13px;}
-.text-\\[\\#333\\]{--un-text-opacity:1;color:rgb(51 51 51 / var(--un-text-opacity)) /* #333 */;}
-.text-\\[\\#888\\]{--un-text-opacity:1;color:rgb(136 136 136 / var(--un-text-opacity)) /* #888 */;}
-.text-\\[\\#e74c3c\\]{--un-text-opacity:1;color:rgb(231 76 60 / var(--un-text-opacity)) /* #e74c3c */;}
-.font-500{font-weight:500;}
-.font-inherit{font-family:inherit;}
-.disabled\\:op-70:disabled{opacity:0.7;}
-.outline-none{outline:2px solid transparent;outline-offset:2px;}
-.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-duration-0\\.2s{transition-duration:0.2s;};
-  `;
-  __decorateClass$8([
-    n2({ type: String })
-  ], CtTextarea.prototype, "value", 2);
-  __decorateClass$8([
-    n2({ type: String })
-  ], CtTextarea.prototype, "placeholder", 2);
-  __decorateClass$8([
-    n2({ type: String })
-  ], CtTextarea.prototype, "label", 2);
-  __decorateClass$8([
-    n2({ type: String })
-  ], CtTextarea.prototype, "helpText", 2);
-  __decorateClass$8([
-    n2({ type: String })
-  ], CtTextarea.prototype, "error", 2);
-  __decorateClass$8([
-    n2({ type: Boolean })
-  ], CtTextarea.prototype, "disabled", 2);
-  __decorateClass$8([
-    n2({ type: Boolean })
-  ], CtTextarea.prototype, "readonly", 2);
-  __decorateClass$8([
-    n2({ type: Number })
-  ], CtTextarea.prototype, "rows", 2);
-  __decorateClass$8([
-    n2({ type: Number })
-  ], CtTextarea.prototype, "minLength", 2);
-  __decorateClass$8([
-    n2({ type: Number })
-  ], CtTextarea.prototype, "maxLength", 2);
-  CtTextarea = __decorateClass$8([
-    t("ct-textarea")
-  ], CtTextarea);
-  var __defProp$6 = Object.defineProperty;
-  var __getOwnPropDesc$7 = Object.getOwnPropertyDescriptor;
-  var __decorateClass$7 = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$7(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$6(target, key, result);
-    return result;
-  };
-  let CtRadioGroup = class extends i {
-    constructor() {
-      super(...arguments);
-      this.options = [];
-      this.value = "";
-      this.name = "";
-      this.direction = "horizontal";
-    }
-    onChange(value) {
-      this.value = value;
-      emitCtEvent(this, "ct-change", { value });
-    }
-    render() {
-      return x`
-      ${this.options.map((o2) => x`
-        <label
-          part="option"
-          class="flex-1 flex items-center gap-8px px-14px py-10px border-1px border-solid border-[#ddd] rounded-[8px] cursor-pointer text-13px text-[#555] transition-colors transition-duration-0.2s hover:border-[#00c4b6] ${o2.value === this.value ? "border-[#00c4b6]! bg-[#f0fdfb] text-[#00c4b6]! font-600" : ""}"
-        >
-          <input
-            class="hidden"
-            type="radio"
-            name=${this.name}
-            value=${o2.value}
-            ?checked=${o2.value === this.value}
-            @change=${() => this.onChange(o2.value)}
-          >
-          <span part="label">${o2.label}</span>
-        </label>
-      `)}
-    `;
-    }
-  };
-  CtRadioGroup.styles = i$3`
-    :host {
-      display: flex;
-    }
-
-    :host([direction="horizontal"]) { flex-direction: row; gap: 12px; }
-    :host([direction="vertical"]) { flex-direction: column; gap: 6px; }
-
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.static{position:static;}
-.hidden{display:none;}
-.flex{display:flex;}
-.flex-1{flex:1 1 0%;}
-.cursor-pointer{cursor:pointer;}
-.items-center{align-items:center;}
-.gap-8px{gap:8px;}
-.border-1px{border-width:1px;}
-.border-\\[\\#00c4b6\\]\\!{--un-border-opacity:1 !important;border-color:rgb(0 196 182 / var(--un-border-opacity)) !important;}
-.border-\\[\\#ddd\\]{--un-border-opacity:1;border-color:rgb(221 221 221 / var(--un-border-opacity));}
-.hover\\:border-\\[\\#00c4b6\\]:hover{--un-border-opacity:1;border-color:rgb(0 196 182 / var(--un-border-opacity));}
-.rounded-\\[8px\\]{border-radius:8px;}
-.border-solid{border-style:solid;}
-.bg-\\[\\#f0fdfb\\]{--un-bg-opacity:1;background-color:rgb(240 253 251 / var(--un-bg-opacity)) /* #f0fdfb */;}
-.px-14px{padding-left:14px;padding-right:14px;}
-.py-10px{padding-top:10px;padding-bottom:10px;}
-.text-13px{font-size:13px;}
-.text-\\[\\#00c4b6\\]\\!{--un-text-opacity:1 !important;color:rgb(0 196 182 / var(--un-text-opacity)) /* #00c4b6 */ !important;}
-.text-\\[\\#555\\]{--un-text-opacity:1;color:rgb(85 85 85 / var(--un-text-opacity)) /* #555 */;}
-.font-600{font-weight:600;}
-.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-duration-0\\.2s{transition-duration:0.2s;};
-  `;
-  __decorateClass$7([
-    n2({ type: Array })
-  ], CtRadioGroup.prototype, "options", 2);
-  __decorateClass$7([
-    n2({ type: String })
-  ], CtRadioGroup.prototype, "value", 2);
-  __decorateClass$7([
-    n2({ type: String })
-  ], CtRadioGroup.prototype, "name", 2);
-  __decorateClass$7([
-    n2({ type: String, reflect: true })
-  ], CtRadioGroup.prototype, "direction", 2);
-  CtRadioGroup = __decorateClass$7([
-    t("ct-radio-group")
-  ], CtRadioGroup);
-  var __defProp$5 = Object.defineProperty;
-  var __getOwnPropDesc$6 = Object.getOwnPropertyDescriptor;
-  var __decorateClass$6 = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$6(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$5(target, key, result);
-    return result;
-  };
-  let CtSwitch = class extends i {
-    constructor() {
-      super(...arguments);
-      this.checked = false;
-      this.disabled = false;
-    }
-    onClick() {
-      if (this.disabled) return;
-      this.checked = !this.checked;
-      emitCtEvent(this, "ct-change", { value: this.checked });
-    }
-    render() {
-      return x`
-      <div part="root"
-        class="relative w-[44px] h-[24px] flex-shrink-0 cursor-pointer ${this.disabled ? "op-50 pointer-events-none" : ""}"
-        role="switch"
-        aria-checked=${this.checked}
-        tabindex=${this.disabled ? "-1" : "0"}
-        @click=${this.onClick}
-        @keydown=${(e2) => {
-      if (e2.key === " " || e2.key === "Enter") {
-        e2.preventDefault();
-        this.onClick();
+      if (this.detectedFrom) {
+        return Promise.resolve(this.detectedFrom);
       }
-    }}
-      >
-        <div class="w-full h-full rounded-full transition-colors duration-200"
-          style="background-color: ${this.checked ? "#00c4b6" : "#ccc"}"></div>
-        <div class="absolute top-[2px] left-[2px] w-[20px] h-[20px] bg-white rounded-full shadow-[0_1px_3px_rgba(0,0,0,.2)] transition-all duration-200"
-          style="transform: ${this.checked ? "translateX(20px)" : "translateX(0)"}"></div>
-      </div>
-    `;
-    }
-  };
-  CtSwitch.styles = i$3`
-    :host {
-      display: inline-flex;
-    }
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.pointer-events-none{pointer-events:none;}
-.absolute{position:absolute;}
-.relative{position:relative;}
-.static{position:static;}
-.left-\\[2px\\]{left:2px;}
-.top-\\[2px\\]{top:2px;}
-.h-\\[20px\\]{height:20px;}
-.h-\\[24px\\]{height:24px;}
-.h-full{height:100%;}
-.w-\\[20px\\]{width:20px;}
-.w-\\[44px\\]{width:44px;}
-.w-full{width:100%;}
-.inline-flex{display:inline-flex;}
-.flex-shrink-0{flex-shrink:0;}
-.transform{transform:translateX(var(--un-translate-x)) translateY(var(--un-translate-y)) translateZ(var(--un-translate-z)) rotate(var(--un-rotate)) rotateX(var(--un-rotate-x)) rotateY(var(--un-rotate-y)) rotateZ(var(--un-rotate-z)) skewX(var(--un-skew-x)) skewY(var(--un-skew-y)) scaleX(var(--un-scale-x)) scaleY(var(--un-scale-y)) scaleZ(var(--un-scale-z));}
-.cursor-pointer{cursor:pointer;}
-.rounded-full{border-radius:9999px;}
-.bg-white{--un-bg-opacity:1;background-color:rgb(255 255 255 / var(--un-bg-opacity)) /* #fff */;}
-.op-50{opacity:0.5;}
-.shadow-\\[0_1px_3px_rgba\\(0\\,0\\,0\\,\\.2\\)\\]{--un-shadow:0 1px 3px var(--un-shadow-color, rgba(0, 0, 0, .2));box-shadow:var(--un-ring-offset-shadow), var(--un-ring-shadow), var(--un-shadow);}
-.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.duration-200{transition-duration:200ms;};
-  `;
-  __decorateClass$6([
-    n2({ type: Boolean, reflect: true })
-  ], CtSwitch.prototype, "checked", 2);
-  __decorateClass$6([
-    n2({ type: Boolean, reflect: true })
-  ], CtSwitch.prototype, "disabled", 2);
-  CtSwitch = __decorateClass$6([
-    t("ct-switch")
-  ], CtSwitch);
-  var __getOwnPropDesc$5 = Object.getOwnPropertyDescriptor;
-  var __decorateClass$5 = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$5(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = decorator(result) || result;
-    return result;
-  };
-  let CtDivider = class extends i {
-    render() {
-      return x`<div part="root" class="h-1px bg-[#eee]"></div>`;
-    }
-  };
-  CtDivider.styles = i$3`
-    :host {
-      display: block;
-    }
-
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.static{position:static;}
-.block{display:block;}
-.h-1px{height:1px;}
-.bg-\\[\\#eee\\]{--un-bg-opacity:1;background-color:rgb(238 238 238 / var(--un-bg-opacity)) /* #eee */;};
-  `;
-  CtDivider = __decorateClass$5([
-    t("ct-divider")
-  ], CtDivider);
-  var __defProp$4 = Object.defineProperty;
-  var __getOwnPropDesc$4 = Object.getOwnPropertyDescriptor;
-  var __decorateClass$4 = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$4(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$4(target, key, result);
-    return result;
-  };
-  let CtSectionHeader = class extends i {
-    constructor() {
-      super(...arguments);
-      this.label = "";
-    }
-    render() {
-      return x`<div part="root" class="text-13px font-600 text-[#888] mb-10px">${this.label}</div>`;
-    }
-  };
-  CtSectionHeader.styles = i$3`
-    :host {
-      display: block;
-    }
-
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.static{position:static;}
-.mb-10px{margin-bottom:10px;}
-.block{display:block;}
-.text-13px{font-size:13px;}
-.text-\\[\\#888\\]{--un-text-opacity:1;color:rgb(136 136 136 / var(--un-text-opacity)) /* #888 */;}
-.font-600{font-weight:600;};
-  `;
-  __decorateClass$4([
-    n2({ type: String })
-  ], CtSectionHeader.prototype, "label", 2);
-  CtSectionHeader = __decorateClass$4([
-    t("ct-section-header")
-  ], CtSectionHeader);
-  var __defProp$3 = Object.defineProperty;
-  var __getOwnPropDesc$3 = Object.getOwnPropertyDescriptor;
-  var __decorateClass$3 = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$3(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$3(target, key, result);
-    return result;
-  };
-  let CtTabs = class extends i {
-    constructor() {
-      super(...arguments);
-      this.tabs = [];
-      this.active = "";
-    }
-    onSelect(value) {
-      if (value !== this.active) {
-        this.active = value;
-        emitCtEvent(this, "ct-change", { value });
+      if (!this.detectionPromise) {
+        this.detectionPromise = translator.detectPageLanguage({ allowDownload }).then((language) => {
+          this.detectedFrom = language;
+          return language;
+        }).finally(() => {
+          this.detectionPromise = null;
+        });
       }
+      return this.detectionPromise;
     }
-    render() {
-      return x`
-      <div class="flex-1 px-0 py-12px flex flex-col gap-2px w-full">
-        ${this.tabs.map((t2) => x`
-          <div
-            part="tab"
-            class="tab flex items-center gap-8px px-16px py-10px cursor-pointer text-13px text-[#666] border-l-3px border-l-solid border-l-transparent transition-all transition-duration-0.15s select-none hover:bg-[#f5f5f5] hover:text-[#333] ${t2.value === this.active ? "border-l-[#00c4b6]! bg-[#f0fdfb] text-[#00c4b6]! font-600" : ""}"
-            @click=${() => this.onSelect(t2.value)}
-          >
-            ${t2.icon ? x`<span part="icon" class="text-16px leading-none">${t2.icon}</span>` : ""}
-            <span part="label" class="tab-label whitespace-nowrap">${t2.label}</span>
-          </div>
-        `)}
-      </div>
-    `;
+    bindDocumentEvents() {
+      document.addEventListener("mousedown", this.onDocumentMouseDown);
+      document.addEventListener("mouseup", this.onDocumentMouseUp);
+      document.addEventListener("keydown", this.onDocumentKeyDown);
+      window.addEventListener("scroll", this.onViewportChange, true);
+      window.addEventListener("resize", this.onViewportChange);
     }
-  };
-  CtTabs.styles = i$3`
-    :host {
-      display: flex;
-      flex-direction: column;
-      width: 140px;
-      height: 100%;
+    destroy() {
+      this.destroyed = true;
+      this.unsubscribeDownloads?.();
+      document.removeEventListener("mousedown", this.onDocumentMouseDown);
+      document.removeEventListener("mouseup", this.onDocumentMouseUp);
+      document.removeEventListener("keydown", this.onDocumentKeyDown);
+      window.removeEventListener("scroll", this.onViewportChange, true);
+      window.removeEventListener("resize", this.onViewportChange);
+      clearTimeout(this.toastTimer);
+      clearTimeout(this.selectionTimer);
+      this.cleanupUrlWatch?.();
+      this.listeners.clear();
+    }
+    isEventInsideHost(e) {
+      return !!this.host && e.composedPath().includes(this.host);
+    }
+    hideSelection() {
+      clearTimeout(this.selectionTimer);
+      this.state.selection.phase = "hidden";
+      this.notify();
     }
 
-    @media (max-width: 500px) {
-      :host { width: 60px; }
-      .tab { padding: 10px 2px; justify-content: center; }
-      .tab-label { display: none; }
-    }
 
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.static{position:static;}
-.w-full{width:100%;}
-.flex{display:flex;}
-.flex-1{flex:1 1 0%;}
-.flex-col{flex-direction:column;}
-.cursor-pointer{cursor:pointer;}
-.select-none{-webkit-user-select:none;user-select:none;}
-.items-center{align-items:center;}
-.gap-2px{gap:2px;}
-.gap-8px{gap:8px;}
-.whitespace-nowrap{white-space:nowrap;}
-.border-l-3px{border-left-width:3px;}
-.border-l-\\[\\#00c4b6\\]\\!{--un-border-opacity:1 !important;--un-border-left-opacity:var(--un-border-opacity) !important;border-left-color:rgb(0 196 182 / var(--un-border-left-opacity)) !important;}
-.border-l-transparent{border-left-color:transparent;}
-.border-l-solid{border-left-style:solid;}
-.bg-\\[\\#f0fdfb\\]{--un-bg-opacity:1;background-color:rgb(240 253 251 / var(--un-bg-opacity)) /* #f0fdfb */;}
-.hover\\:bg-\\[\\#f5f5f5\\]:hover{--un-bg-opacity:1;background-color:rgb(245 245 245 / var(--un-bg-opacity)) /* #f5f5f5 */;}
-.px-0{padding-left:0;padding-right:0;}
-.px-16px{padding-left:16px;padding-right:16px;}
-.py-10px{padding-top:10px;padding-bottom:10px;}
-.py-12px{padding-top:12px;padding-bottom:12px;}
-.text-13px{font-size:13px;}
-.text-16px{font-size:16px;}
-.text-\\[\\#00c4b6\\]\\!{--un-text-opacity:1 !important;color:rgb(0 196 182 / var(--un-text-opacity)) /* #00c4b6 */ !important;}
-.text-\\[\\#666\\]{--un-text-opacity:1;color:rgb(102 102 102 / var(--un-text-opacity)) /* #666 */;}
-.hover\\:text-\\[\\#333\\]:hover{--un-text-opacity:1;color:rgb(51 51 51 / var(--un-text-opacity)) /* #333 */;}
-.font-600{font-weight:600;}
-.leading-none{line-height:1;}
-.tab{-moz-tab-size:4;-o-tab-size:4;tab-size:4;}
-.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-duration-0\\.15s{transition-duration:0.15s;};
-  `;
-  __decorateClass$3([
-    n2({ type: Array })
-  ], CtTabs.prototype, "tabs", 2);
-  __decorateClass$3([
-    n2({ type: String })
-  ], CtTabs.prototype, "active", 2);
-  CtTabs = __decorateClass$3([
-    t("ct-tabs")
-  ], CtTabs);
-  var __defProp$2 = Object.defineProperty;
-  var __getOwnPropDesc$2 = Object.getOwnPropertyDescriptor;
-  var __decorateClass$2 = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$2(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$2(target, key, result);
-    return result;
-  };
-  let ChromeTranslateSettings = class extends i {
-    constructor() {
-      super(...arguments);
-      this.language = { from: "auto", to: "" };
-      this.provider = "chrome";
-      this.mode = "text";
-      this.displayMode = "bilingual";
-      this.batchSize = 6;
-      this.selectionTranslate = true;
-      this.openaiApiKey = "";
-      this.openaiBaseUrl = "https://api.openai.com/v1";
-      this.openaiModel = "gpt-4o-mini";
-      this.openaiPrompt = "";
-      this.openaiModels = [];
-      this.openaiModelsLoading = false;
-      this.openaiModelsError = "";
-      this.openaiTemperature = 0.3;
-      this.openaiMaxTokens = 1024;
-      this.activeTab = "translate";
-      this.cacheSearch = "";
-      this.cacheLimit = 100;
-      this.cacheOrder = "desc";
-      this.editingItem = null;
-      this.logLevelFilter = "all";
-      this.logCount = 0;
+toggleTranslate() {
+      void this.handleBallClick();
     }
-    show() {
-      this.dialogEl?.show();
-    }
-    close() {
-      this.dialogEl?.close();
-    }
-    get fromOptions() {
-      return [{ label: "Auto", value: "auto" }, ...LANGUAGES];
-    }
-    get toOptions() {
-      return [...LANGUAGES];
-    }
-    get modelOptions() {
-      return this.openaiModels.map((m2) => ({ label: m2, value: m2 }));
-    }
-    emit(name, detail) {
-      emitCtEvent(this, name, detail);
-    }
-    startEdit(item) {
-      const parsed = parseCacheKey(item.key);
-      if (!parsed) {
+    async handleBallClick() {
+      if (this.state.ball.disabled) {
+        this.showToast(t("toast_disabled"));
         return;
       }
-      this.editingItem = {
-        key: item.key,
+      if (this.state.ball.downloading) {
+        this.openSettings("downloads");
+        return;
+      }
+      const ctrl = this.renderer;
+      if (!ctrl) {
+        return;
+      }
+      if (ctrl.isTranslating()) {
+        ctrl.stop();
+        ctrl.instance.clearElements();
+        this.state.ball.translated = false;
+        this.state.ball.busy = false;
+        this.showToast(t("toast_restored"));
+        logger.info("Translate stopped (toggle off)");
+        this.notify();
+        return;
+      }
+      if (this.state.config.provider === "chrome") {
+        const ready = await this.ensureModelForTranslation();
+        if (!ready) {
+          return;
+        }
+      } else if (this.state.config.language.from === "auto") {
+        const detected = await this.resolvePageLanguage(false);
+        if (!detected) {
+          return;
+        }
+        if (this.state.ball.disabled) {
+          this.showToast(t("toast_disabled"));
+          return;
+        }
+      }
+      this.startPageTranslation();
+    }
+    async resolvePageLanguage(allowDownload) {
+      const ctrl = this.renderer;
+      const translator = this.translator;
+      if (!ctrl || !translator) {
+        return null;
+      }
+      try {
+        const detected = await this.detectPageLanguage(allowDownload);
+        this.detectedFrom = detected;
+        const to = this.state.config.language.to;
+        if (to) {
+          ctrl.instance.setLanguage({ from: detected, to });
+        }
+        this.updateDisabled();
+        this.notify();
+        return detected;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        logger.error(`Language detection failed: ${msg}`);
+        this.showToast(t("toast_download_failed"));
+        return null;
+      }
+    }
+    startPageTranslation() {
+      const ctrl = this.renderer;
+      if (!ctrl) {
+        return;
+      }
+      ctrl.start();
+      this.state.ball.translated = true;
+      this.state.ball.busy = ctrl.isBusy();
+      logger.info(`Translate started (${ctrl.instance.language.from}→${ctrl.instance.language.to})`);
+      this.notify();
+    }
+    async ensureModelForTranslation() {
+      const ctrl = this.renderer;
+      const translator = this.translator;
+      if (!ctrl || !translator) {
+        return false;
+      }
+      const to = this.state.config.language.to;
+      if (!to) {
+        return false;
+      }
+      let from = this.state.config.language.from;
+      if (from === "auto") {
+        const detectorAvailability = await translator.getDetectorAvailability();
+        const needsDetectorDownload = detectorAvailability === "downloadable" || detectorAvailability === "downloading";
+        const detected = await this.resolvePageLanguage(true);
+        if (!detected) {
+          return false;
+        }
+        from = detected;
+        if (needsDetectorDownload) {
+          this.showToast(t("toast_language_detected", { lang: from.toUpperCase() }));
+          void this.refreshModelStatus();
+          this.notify();
+          return false;
+        }
+        if (this.state.ball.disabled) {
+          this.showToast(t("toast_disabled"));
+          return false;
+        }
+      }
+      const chrome = this.getChromeTranslator();
+      if (!chrome) {
+        return true;
+      }
+      const availability = await chrome.availability(from, to);
+      if (availability === "available") {
+        return true;
+      }
+      if (availability === "downloadable" || availability === "downloading") {
+        const requiredPacks = requiredPackLanguages(from, to);
+        const packsReady = requiredPacks.length > 0 && requiredPacks.every((language) => this.state.packAvailability.byLang[language] === "available");
+        if (packsReady) {
+          try {
+            await chrome.prepare(from, to);
+            return true;
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            logger.error(`Preparing translator failed: ${msg}`);
+            return false;
+          }
+        }
+        void chrome.prepare(from, to).catch((err) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          logger.error(`Model download failed: ${msg}`);
+        });
+        this.showToast(t("toast_download_started"));
+        void this.refreshModelStatus();
+        return false;
+      }
+      this.showToast(t("toast_pair_unsupported"));
+      return false;
+    }
+    onDownloadsChange() {
+      if (this.destroyed) {
+        return;
+      }
+      const previous = this.state.downloads;
+      const tasks = downloadManager.getTasks();
+      const active = tasks.filter((task) => task.status === "downloading");
+      this.state.downloads = tasks;
+      this.state.ball.downloading = active.length > 0;
+      this.state.ball.downloadPercent = active.length > 0 ? Math.max(...active.map((task) => task.percent)) : 0;
+      const signature = tasks.map((task) => `${task.id}:${task.status}`).join("|");
+      if (signature !== this.lastDownloadSignature) {
+        const previousById = new Map(previous.map((task) => [task.id, task]));
+        this.lastDownloadSignature = signature;
+        for (const task of tasks) {
+          const old = previousById.get(task.id);
+          const wasActive = !old || old.status === "downloading";
+          if (wasActive && task.status === "done") {
+            if (task.type === "translator") {
+              const byLang = { ...this.state.packAvailability.byLang };
+              for (const language of requiredPackLanguages(task.from, task.to)) {
+                byLang[language] = "available";
+              }
+              this.state.packAvailability = { ...this.state.packAvailability, byLang };
+              this.showToast(t("toast_model_ready"));
+            } else {
+              this.state.packAvailability = { ...this.state.packAvailability, detectorAvailability: "available" };
+            }
+            void this.refreshModelStatus();
+          } else if (wasActive && task.status === "error") {
+            this.showToast(t("toast_download_failed"));
+            void this.refreshModelStatus();
+          }
+        }
+      }
+      this.notify();
+    }
+    async refreshModelStatus() {
+      const translator = this.translator;
+      if (!translator || this.destroyed) {
+        return;
+      }
+      const config = this.state.config;
+      const fromConfig = config.language.from;
+      const to = config.language.to;
+      const provider = config.provider;
+      const requestId = ++this.modelStatusRequestId;
+      let effectiveFrom = fromConfig;
+      let detectorAvailability;
+      this.state.modelStatus = {
+        loading: true,
+        provider,
+        from: fromConfig,
+        to,
+        availability: this.state.modelStatus.availability,
+        detectorAvailability: this.state.modelStatus.detectorAvailability
+      };
+      this.notify();
+      try {
+        if (provider === "chrome" && fromConfig === "auto") {
+          detectorAvailability = await translator.getDetectorAvailability();
+          if (detectorAvailability === "downloadable" || detectorAvailability === "downloading") {
+            effectiveFrom = this.detectedFrom ?? "";
+          } else {
+            effectiveFrom = await this.detectPageLanguage(false);
+          }
+        }
+        let availability = "unknown";
+        if (provider === "openai") {
+          availability = "unsupported";
+        } else if (effectiveFrom && to) {
+          const chrome = this.getChromeTranslator();
+          availability = chrome ? await chrome.availability(effectiveFrom, to) : "unsupported";
+        }
+        if (requestId !== this.modelStatusRequestId || this.destroyed) {
+          return;
+        }
+        this.state.modelStatus = {
+          loading: false,
+          provider,
+          from: effectiveFrom || fromConfig,
+          to,
+          availability,
+          detectorAvailability
+        };
+      } catch (err) {
+        if (requestId !== this.modelStatusRequestId || this.destroyed) {
+          return;
+        }
+        this.state.modelStatus = {
+          loading: false,
+          provider,
+          from: effectiveFrom || fromConfig,
+          to,
+          availability: "unavailable",
+          detectorAvailability,
+          error: err instanceof Error ? err.message : String(err)
+        };
+      }
+      this.notify();
+    }
+    maybeRefreshModelStatus() {
+      if (this.state.settingsOpen && this.state.activeTab === "downloads") {
+        void this.refreshModelStatus();
+        void this.refreshPackStatus();
+      }
+    }
+    async refreshPackStatus() {
+      const translator = this.translator;
+      if (!translator || this.destroyed) {
+        return;
+      }
+      const chrome = this.getChromeTranslator();
+      const requestId = ++this.packStatusRequestId;
+      this.state.packAvailability = { ...this.state.packAvailability, loading: true };
+      this.notify();
+      try {
+        const results = await Promise.all(LANGUAGE_PACK_CODES.map(async (language) => {
+          const availability = chrome ? await chrome.availability("en", language) : "unsupported";
+          return [language, availability];
+        }));
+        const detectorAvailability = await translator.getDetectorAvailability();
+        if (requestId !== this.packStatusRequestId || this.destroyed) {
+          return;
+        }
+        const byLang = { ...this.state.packAvailability.byLang };
+        for (const [language, availability] of results) {
+          if (availability !== "downloadable" || byLang[language] !== "available") {
+            byLang[language] = availability;
+          }
+        }
+        this.state.packAvailability = {
+          loading: false,
+          checked: true,
+          byLang,
+          detectorAvailability
+        };
+      } catch (err) {
+        if (requestId !== this.packStatusRequestId || this.destroyed) {
+          return;
+        }
+        logger.error(`Pack status check failed: ${err instanceof Error ? err.message : String(err)}`);
+        this.state.packAvailability = { ...this.state.packAvailability, loading: false, checked: true };
+      }
+      this.notify();
+    }
+    async downloadLanguagePack(language) {
+      const chrome = this.getChromeTranslator();
+      if (!chrome) {
+        return;
+      }
+      try {
+        await chrome.prepare("en", language);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        logger.error(`Language pack download failed (${language}): ${msg}`);
+      }
+      await this.refreshModelStatus();
+      this.maybeRefreshModelStatus();
+    }
+    async downloadDetector() {
+      const translator = this.translator;
+      if (!translator) {
+        return;
+      }
+      try {
+        await translator.prepareLanguageDetector();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        logger.error(`Language detector download failed: ${msg}`);
+      }
+      await this.refreshModelStatus();
+      this.maybeRefreshModelStatus();
+    }
+    async downloadCurrentModel() {
+      const translator = this.translator;
+      if (!translator) {
+        return;
+      }
+      const config = this.state.config;
+      const status = this.state.modelStatus;
+      try {
+        if (config.provider !== "chrome") {
+          return;
+        }
+        const needsDetectorDownload = status.detectorAvailability === "downloadable" || status.detectorAvailability === "downloading";
+        if (config.language.from === "auto" && needsDetectorDownload) {
+          await translator.prepareLanguageDetector();
+          this.detectedFrom = null;
+          await this.refreshModelStatus();
+          if (!this.detectedFrom) {
+            this.detectedFrom = await this.detectPageLanguage(false);
+          }
+          return;
+        }
+        const from = status.from && status.from !== "auto" ? status.from : this.detectedFrom ?? "";
+        const chrome = this.getChromeTranslator();
+        if (from && config.language.to && chrome) {
+          await chrome.prepare(from, config.language.to);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        logger.error(`Download failed: ${msg}`);
+        this.showToast(t("toast_download_failed"));
+      }
+      await this.refreshModelStatus();
+    }
+    async retryDownload(task) {
+      const operator = task.type === "detector" ? "Language detector" : "Language pack";
+      try {
+        if (task.type === "detector") {
+          await this.translator?.prepareLanguageDetector();
+          this.detectedFrom = null;
+        } else if (task.from && task.to) {
+          await this.getChromeTranslator()?.prepare(task.from, task.to);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        logger.error(`${operator} retry failed: ${msg}`);
+        this.showToast(t("toast_download_failed"));
+      }
+      await this.refreshModelStatus();
+      this.maybeRefreshModelStatus();
+    }
+    setBallDock(side, topPct) {
+      const pct = clamp(Math.round(topPct), 8, 92);
+      this.state.config.side = side;
+      this.state.config.position = { x: "", y: `${pct}%` };
+      this.save();
+      this.notify();
+    }
+
+
+setTheme(theme) {
+      this.state.config.theme = theme;
+      this.save();
+      this.notify();
+    }
+    cycleTheme() {
+      const order = ["auto", "light", "dark"];
+      const next = order[(order.indexOf(this.state.config.theme) + 1) % order.length];
+      this.setTheme(next);
+      const key = next === "auto" ? "theme_toast_auto" : next === "light" ? "theme_toast_light" : "theme_toast_dark";
+      this.showToast(t(key));
+    }
+    setLocale(locale) {
+      this.state.uiLocale = locale;
+      this.state.config.uiLocale = locale;
+      saveConfig(this.state.config);
+      setLocale(locale);
+      this.notify();
+    }
+    get resolvedLocale() {
+      return resolveLocale(this.state.uiLocale);
+    }
+
+
+openSettings(tab) {
+      if (tab) {
+        this.state.activeTab = tab;
+      }
+      this.state.settingsOpen = true;
+      this.state.cacheVersion++;
+      this.state.logVersion++;
+      this.notify();
+      if (this.state.activeTab === "downloads") {
+        void this.refreshModelStatus();
+        void this.refreshPackStatus();
+      }
+      if (this.state.config.provider === "openai" && this.state.models.list.length === 0) {
+        void this.fetchModels();
+      }
+    }
+    closeSettings() {
+      this.state.settingsOpen = false;
+      this.notify();
+    }
+    setTab(tab) {
+      this.state.activeTab = tab;
+      if (tab === "cache") {
+        this.state.cacheVersion++;
+      }
+      if (tab === "logs") {
+        this.state.logVersion++;
+      }
+      this.notify();
+      if (tab === "downloads") {
+        void this.refreshModelStatus();
+        void this.refreshPackStatus();
+      }
+    }
+    async setLanguage(target, value) {
+      this.state.config.language = { ...this.state.config.language, [target]: value };
+      if (target === "from") {
+        this.detectedFrom = value === "auto" ? null : value;
+      }
+      this.save();
+      logger.info(`Language changed: ${target}=${value}`);
+      const ctrl = this.renderer;
+      if (!ctrl) {
+        this.updateDisabled();
+        this.notify();
+        return;
+      }
+      const fromConfig = this.state.config.language.from;
+      const to = target === "to" ? value : this.state.config.language.to;
+      const from = fromConfig === "auto" ? this.detectedFrom ?? "auto" : fromConfig;
+      if (target === "to" && fromConfig === "auto" && !this.detectedFrom) {
+        this.detectedFrom = null;
+      }
+      ctrl.instance.setLanguage({ from, to });
+      this.updateDisabled();
+      this.notify();
+      this.maybeRefreshModelStatus();
+    }
+    setMode(mode) {
+      this.state.config.mode = mode;
+      if (this.renderer) {
+        this.renderer.instance.useHTML = mode === "html";
+      }
+      this.save();
+      this.notify();
+    }
+    setDisplayMode(mode) {
+      this.state.config.displayMode = mode;
+      if (this.renderer) {
+        this.renderer.instance.mode = mode;
+      }
+      this.save();
+      this.notify();
+    }
+    setBilingualStyle(style) {
+      if (style === "custom" && !this.state.config.bilingualCustomCss.trim()) {
+        this.state.config.bilingualCustomCss = DEFAULT_BILINGUAL_CUSTOM_CSS;
+      }
+      this.state.config.bilingualStyle = style;
+      this.renderer?.instance.setBilingualStyle(style, this.state.config.bilingualCustomCss);
+      this.save();
+      this.notify();
+    }
+    setBilingualCustomCss(css) {
+      const value = css.slice(0, MAX_BILINGUAL_CUSTOM_CSS_LENGTH);
+      this.state.config.bilingualCustomCss = value;
+      this.renderer?.instance.setBilingualStyle(this.state.config.bilingualStyle, value);
+      this.save();
+      this.notify();
+    }
+    setBatchSize(value) {
+      const size = clamp(Math.round(value || 1), 1, 50);
+      this.state.config.batchSize = size;
+      if (this.renderer) {
+        this.renderer.instance.batchSize = size;
+      }
+      this.save();
+      this.notify();
+    }
+    setSelectionTranslate(value) {
+      this.state.config.selectionTranslate = value;
+      if (!value) {
+        this.hideSelection();
+      }
+      this.save();
+      this.notify();
+    }
+    setProvider(value) {
+      this.state.config.provider = value;
+      this.translator?.setProvider(value);
+      this.save();
+      if (value === "openai") {
+        void this.fetchModels();
+      }
+      this.notify();
+      this.maybeRefreshModelStatus();
+    }
+    setOpenAIField(field, value) {
+      const openai = this.state.config.openai;
+      if (field === "temperature" || field === "maxTokens") {
+        const num = Number(value);
+        if (Number.isFinite(num)) {
+          openai[field] = num;
+        }
+      } else {
+        openai[field] = value;
+      }
+      this.openaiProvider.updateConfig(openai);
+      this.save();
+      this.notify();
+    }
+    toggleApiKeyVisible() {
+      this.state.apiKeyVisible = !this.state.apiKeyVisible;
+      this.notify();
+    }
+    async fetchModels() {
+      if (this.state.models.loading) {
+        return;
+      }
+      this.state.models.loading = true;
+      this.state.models.error = "";
+      this.notify();
+      try {
+        const list = await this.openaiProvider.fetchModels();
+        this.state.models.list = list;
+        if (list.length > 0 && !list.includes(this.state.config.openai.model)) {
+          this.setOpenAIField("model", list[0]);
+        }
+      } catch (err) {
+        this.state.models.error = err instanceof Error ? err.message : "Unknown error";
+      } finally {
+        this.state.models.loading = false;
+        this.notify();
+      }
+    }
+    resetToDefault() {
+      this.showConfirm({
+        title: t("reset_title"),
+        message: t("reset_message"),
+        confirmText: t("reset_confirm"),
+        cancelText: t("cancel"),
+        danger: true,
+        onConfirm: () => {
+          const defaults = structuredClone(DEFAULT_CONFIG);
+          defaults.language.to = defaults.language.to || normalizeLanguageTag(navigator.languages[0]) || "en";
+          this.state.config = defaults;
+          saveConfig(defaults);
+          this.openaiProvider.updateConfig(defaults.openai);
+          this.detectedFrom = null;
+          const ctrl = this.renderer;
+          if (ctrl) {
+            ctrl.instance.useHTML = defaults.mode === "html";
+            ctrl.instance.batchSize = defaults.batchSize;
+            ctrl.instance.mode = defaults.displayMode;
+            ctrl.instance.setBilingualStyle(defaults.bilingualStyle, defaults.bilingualCustomCss);
+            ctrl.instance.translator.setProvider("chrome");
+            if (ctrl.isTranslating()) {
+              ctrl.stop();
+              ctrl.instance.clearElements();
+            }
+            ctrl.instance.setLanguage({ from: defaults.language.from, to: defaults.language.to });
+          }
+          this.state.ball.translated = false;
+          this.state.ball.busy = false;
+          this.state.models = { list: [], loading: false, error: "" };
+          this.state.apiKeyVisible = false;
+          this.state.uiLocale = defaults.uiLocale;
+          this.state.packSearch = "";
+          this.state.packFilter = "all";
+          this.state.modelStatus = {
+            loading: false,
+            provider: defaults.provider,
+            from: defaults.language.from,
+            to: defaults.language.to,
+            availability: "unknown"
+          };
+          setLocale(defaults.uiLocale);
+          this.state.settingsOpen = false;
+          this.updateDisabled();
+          this.showToast(t("reset_done"));
+          logger.info("Settings reset to default");
+          this.notify();
+        }
+      });
+    }
+
+
+showConfirm(options) {
+      this.state.confirm = { ...options, open: true };
+      this.notify();
+    }
+    closeConfirm() {
+      this.state.confirm = { ...this.state.confirm, open: false, onConfirm: void 0 };
+      this.notify();
+    }
+    confirmOk() {
+      const callback = this.state.confirm.onConfirm;
+      this.state.confirm = { ...this.state.confirm, open: false, onConfirm: void 0 };
+      this.notify();
+      callback?.();
+    }
+    showToast(message) {
+      this.state.toast = { visible: true, message };
+      clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => {
+        this.state.toast.visible = false;
+        this.notify();
+      }, 2400);
+      this.notify();
+    }
+    openEdit(key) {
+      const cache2 = this.state.cache;
+      if (!cache2) {
+        return;
+      }
+      const item = cache2.info().items.find((entry) => entry.key === key);
+      const parsed = parseCacheKey(key);
+      if (!item || !parsed) {
+        return;
+      }
+      this.state.edit = {
+        open: true,
+        key,
         from: parsed.from,
         to: parsed.to,
         text: parsed.text,
         value: item.value,
         freq: item.freq
       };
-      this.updateComplete.then(() => this.editDialogEl?.show());
+      this.notify();
     }
-    saveEdit() {
-      if (!this.editingItem || !this.translateCache) {
+    closeEdit() {
+      this.state.edit = { ...this.state.edit, open: false };
+      this.notify();
+    }
+    saveEdit(value) {
+      const cache2 = this.state.cache;
+      const edit = this.state.edit;
+      if (!cache2 || !edit.open) {
         return;
       }
-      const { from, to, text, value, freq } = this.editingItem;
-      if (!from || !to || !text) {
+      const nextValue = value.trim() || edit.value;
+      cache2.set(edit.key, nextValue, edit.freq);
+      this.state.edit = { ...edit, open: false };
+      this.state.cacheVersion++;
+      this.showToast(t("cache_updated"));
+      this.notify();
+    }
+    deleteCacheEntry(key) {
+      const cache2 = this.state.cache;
+      if (!cache2) {
         return;
       }
-      const newKey = `${from}->${to}:${text}`;
-      if (newKey !== this.editingItem.key) {
-        this.translateCache.remove(this.editingItem.key);
-      }
-      this.translateCache.set(newKey, value, freq);
-      this.editDialogEl?.close();
-      this.editingItem = null;
-      this.requestUpdate();
+      cache2.remove(key);
+      this.state.cacheVersion++;
+      this.showToast(t("cache_removed"));
+      this.notify();
     }
-    cancelEdit() {
-      this.editDialogEl?.close();
-      this.editingItem = null;
-      this.requestUpdate();
+    clearCache() {
+      const cache2 = this.state.cache;
+      if (!cache2 || cache2.info().totalItems === 0) {
+        return;
+      }
+      this.showConfirm({
+        title: t("confirm_clear_title"),
+        message: t("confirm_clear_message"),
+        confirmText: t("clear_all"),
+        cancelText: t("cancel"),
+        danger: true,
+        onConfirm: () => {
+          cache2.clear();
+          this.state.cacheVersion++;
+          this.showToast(t("cache_cleared"));
+          this.notify();
+        }
+      });
     }
-    renderTranslateTab() {
-      return x`
-      <ct-section-header label="Language"></ct-section-header>
-      <div class="flex items-center gap-12px">
-        <div class="flex-1">
-          <ct-select
-            .value=${this.language.from}
-            .options=${this.fromOptions}
-            @ct-change=${(e2) => this.emit("language-change", { target: "from", value: e2.detail.value })}
-          ></ct-select>
-        </div>
-        <span class="text-#999">→</span>
-        <div class="flex-1">
-          <ct-select
-            .value=${this.language.to}
-            .options=${this.toOptions}
-            @ct-change=${(e2) => this.emit("language-change", { target: "to", value: e2.detail.value })}
-          ></ct-select>
-        </div>
-      </div>
-
-      <ct-divider class="my-16px"></ct-divider>
-
-      <ct-section-header label="Translation Mode"></ct-section-header>
-      <ct-radio-group
-        direction="vertical"
-        name="mode"
-        .value=${this.mode}
-        .options=${[{ label: "Text", value: "text" }, { label: "HTML", value: "html" }]}
-        @ct-change=${(e2) => this.emit("mode-change", { value: e2.detail.value })}
-      ></ct-radio-group>
-
-      <ct-divider class="my-16px"></ct-divider>
-
-      <ct-section-header label="Display Mode"></ct-section-header>
-      <ct-radio-group
-        direction="vertical"
-        name="displayMode"
-        .value=${this.displayMode}
-        .options=${[{ label: "Bilingual", value: "bilingual" }, { label: "Replace", value: "replace" }]}
-        @ct-change=${(e2) => this.emit("display-mode-change", { value: e2.detail.value })}
-      ></ct-radio-group>
-
-      <ct-divider class="my-16px"></ct-divider>
-
-      <ct-section-header label="Performance"></ct-section-header>
-      <ct-input
-        type="number"
-        label="Max concurrent requests"
-        .value=${String(this.batchSize)}
-        min="1" max="20" step="1"
-        @ct-change=${(e2) => this.emit("batch-size-change", { value: Number(e2.detail.value) })}
-      ></ct-input>
-
-      <ct-divider class="my-16px"></ct-divider>
-
-      <ct-section-header label="Selection Translate"></ct-section-header>
-      <label class="flex items-center justify-between cursor-pointer">
-        <span class="text-13px text-[#555]">Enable translation on text selection</span>
-        <ct-switch
-          .checked=${this.selectionTranslate}
-          @ct-change=${(e2) => this.emit("selection-translate-change", { value: e2.detail.value })}
-        ></ct-switch>
-      </label>
-    `;
-    }
-    renderProviderTab() {
-      return x`
-      <ct-section-header label="Translation Provider"></ct-section-header>
-      <ct-radio-group
-        direction="horizontal"
-        name="provider"
-        .value=${this.provider}
-        .options=${[{ label: "Chrome AI", value: "chrome" }, { label: "OpenAI API", value: "openai" }]}
-        @ct-change=${(e2) => this.emit("provider-change", { value: e2.detail.value })}
-      ></ct-radio-group>
-
-      ${this.provider === "openai" ? x`
-        <ct-divider class="my-16px"></ct-divider>
-        <ct-section-header label="OpenAI Configuration"></ct-section-header>
-        <div class="flex flex-col gap-12px">
-          <ct-input
-            type="password"
-            label="API Key"
-            placeholder="sk-..."
-            .value=${this.openaiApiKey}
-            @ct-change=${(e2) => this.emit("openai-config-change", { field: "apiKey", value: e2.detail.value })}
-          ></ct-input>
-
-          <ct-input
-            type="text"
-            label="Base URL"
-            .value=${this.openaiBaseUrl}
-            @ct-change=${(e2) => this.emit("openai-config-change", { field: "baseUrl", value: e2.detail.value })}
-          ></ct-input>
-
-          <label class="flex flex-col gap-4px">
-            <span class="text-12px text-[#888] font-500">Model</span>
-            <div class="flex gap-6px items-start">
-              <div class="flex-1 min-w-0">
-                <ct-select
-                  .value=${this.openaiModel}
-                  .options=${this.modelOptions}
-                  ?loading=${this.openaiModelsLoading}
-                  error=${this.openaiModelsError}
-                  placeholder=${this.openaiModelsLoading ? "Loading models…" : "Select a model"}
-                  @ct-change=${(e2) => this.emit("openai-config-change", { field: "model", value: e2.detail.value })}
-                ></ct-select>
-              </div>
-              <ct-button size="md" variant="outlined" square title="Refresh models" @click=${() => this.emit("fetch-models", void 0)}>${refreshIcon}</ct-button>
-            </div>
-          </label>
-
-          <ct-input
-            type="number"
-            label="Temperature"
-            .value=${String(this.openaiTemperature)}
-            min="0" step="0.1"
-            @ct-change=${(e2) => this.emit("openai-config-change", { field: "temperature", value: e2.detail.value })}
-          ></ct-input>
-
-          <ct-input
-            type="number"
-            label="Max Tokens"
-            .value=${String(this.openaiMaxTokens)}
-            min="0" step="1"
-            @ct-change=${(e2) => this.emit("openai-config-change", { field: "maxTokens", value: e2.detail.value })}
-          ></ct-input>
-
-          <ct-textarea
-            label="System Prompt"
-            placeholder="Optional: custom system prompt for translation"
-            .value=${this.openaiPrompt}
-            @ct-change=${(e2) => this.emit("openai-config-change", { field: "prompt", value: e2.detail.value })}
-          ></ct-textarea>
-        </div>
-      ` : ""}
-    `;
-    }
-    renderCacheTab() {
-      if (!this.translateCache) {
-        return x`<div class="text-13px text-[#888]">Cache not available</div>`;
-      }
-      const info = this.translateCache.info();
-      const pct = info.maxBytes > 0 ? Math.round(info.usedBytes / info.maxBytes * 100) : 0;
-      const search = this.cacheSearch.toLowerCase();
-      const filtered = info.items.filter((item) => item.key.toLowerCase().includes(search));
-      const limitOptions = [
-        { label: "25", value: "25" },
-        { label: "50", value: "50" },
-        { label: "100", value: "100" },
-        { label: "All", value: "0" }
-      ];
-      const statsHtml = x`
-      <div class="flex items-center justify-between text-12px text-[#888]">
-        <span>${info.totalItems} items • ${info.usedSize} / ${info.maxSize}</span>
-        <div class="flex items-center gap-8px">
-          <ct-button size="sm" variant="ghost" square title="Refresh" @click=${() => this.requestUpdate()}>↻</ct-button>
-          <ct-button size="sm" variant="ghost" square title="Clear cache" style="--ct-btn-color:#e74c3c;--ct-btn-hover-bg:#e74c3c;--ct-btn-hover-color:#fff"
-            @click=${() => {
-      this.translateCache.clear();
-      this.requestUpdate();
-    }}
-          >🗑</ct-button>
-        </div>
-      </div>
-      <div class="w-full h-8px bg-[#eee] rounded-[4px] overflow-hidden my-16px">
-        <div class="h-full bg-[#00c4b6] rounded-[4px] transition-width transition-duration-0.3s" style="width: ${pct}%"></div>
-      </div>
-    `;
-      const searchInput = x`
-      <div class="flex items-center gap-8px mb-12px">
-        <input
-          type="text"
-          placeholder="Search entries…"
-          class="flex-1 px-12px py-10px border-1px border-solid border-[#ddd] rounded-[8px] text-13px text-[#333] bg-[#fafafa] outline-none transition-colors transition-duration-0.2s box-border focus:border-[#00c4b6] focus:bg-[#fff]"
-          .value=${this.cacheSearch}
-          @input=${(e2) => {
-      this.cacheSearch = e2.target.value;
-    }}
-        >
-        <ct-select
-          .value=${String(this.cacheLimit)}
-          .options=${limitOptions}
-          class="w-68px shrink-0"
-          @ct-change=${(e2) => {
-      this.cacheLimit = Number(e2.detail.value);
-      this.requestUpdate();
-    }}
-        ></ct-select>
-        <ct-button size="sm" variant="ghost" square title="Toggle sort order"
-          @click=${() => {
-      this.cacheOrder = this.cacheOrder === "desc" ? "asc" : "desc";
-      this.requestUpdate();
-    }}
-        >${this.cacheOrder === "desc" ? "↓" : "↑"}</ct-button>
-      </div>
-    `;
-      const displayed = this.cacheOrder === "desc" ? filtered : [...filtered].reverse();
-      const sliced = this.cacheLimit > 0 ? displayed.slice(0, this.cacheLimit) : displayed;
-      const entryList = sliced.length > 0 ? x`
-        <div class="flex flex-col">
-          ${sliced.map((item, index, arr) => {
-      const parsed = parseCacheKey(item.key);
-      return x`
-              <div class="flex flex-col px-8px py-6px rounded-[6px] hover:bg-[#f5f5f5] group cursor-default">
-                <div class="flex items-start justify-between gap-8px">
-                  <span class="flex-1 text-13px text-[#333] leading-[1.4] break-words">${parsed?.text ?? item.key}</span>
-                  <div class="flex items-center gap-4px opacity-0 group-hover:opacity-100 transition-all transition-duration-0.15s shrink-0 mt-1px">
-                    <button
-                      class="w-20px h-20px border-none bg-transparent cursor-pointer text-12px text-[#ccc] leading-none p-0 flex items-center justify-center rounded-[4px] hover:bg-[#e8e8e8] hover:text-[#0088cc]"
-                      title="Edit entry"
-                      @click=${() => this.startEdit(item)}
-                    >✏️</button>
-                    <button
-                      class="w-20px h-20px border-none bg-transparent cursor-pointer text-12px text-[#ccc] leading-none p-0 flex items-center justify-center rounded-[4px] hover:bg-[#e8e8e8] hover:text-[#e74c3c]"
-                      title="Remove entry"
-                      @click=${() => {
-        this.translateCache.remove(item.key);
-        this.requestUpdate();
-      }}
-                    >✕</button>
-                  </div>
-                </div>
-                <div class="flex items-center gap-8px text-11px text-[#999] mt-4px">
-                  ${parsed ? x`
-                      <span class="inline-flex items-center px-6px py-1px rounded-[3px] bg-[#e8f4f8] text-[#0088cc] font-medium text-10px leading-[18px]">${parsed.from} → ${parsed.to}</span>
-                      <span>· freq: ${item.freq}</span>
-                    ` : x`<span>freq: ${item.freq}</span>`}
-                </div>
-              </div>
-              ${index < arr.length - 1 ? x`<ct-divider class="mx-8px my-16px"></ct-divider>` : ""}
-            `;
-    })}
-        </div>` : x`<div class="text-13px text-[#888] text-center py-20px">No entries found</div>`;
-      return x`
-      <div class="flex flex-col h-full">
-        <div class="shrink-0">
-          <ct-section-header label="Cache Management"></ct-section-header>
-          ${statsHtml}
-          <ct-divider class="my-16px"></ct-divider>
-          ${searchInput}
-        </div>
-        <div class="flex-1 overflow-y-auto min-h-0">
-          ${entryList}
-        </div>
-      </div>
-      ${this.editingItem ? this.renderEditDialog() : ""}
-    `;
-    }
-    renderEditDialog() {
-      return x`
-      <ct-dialog id="edit-dialog" title="Edit Cache Entry">
-        <div slot="header-actions">
-          <ct-button size="sm" variant="ghost" square @click=${this.cancelEdit}>✕</ct-button>
-        </div>
-        <div class="flex flex-col gap-16px">
-          <div class="flex items-center gap-12px">
-            <label class="flex-1 flex flex-col gap-4px">
-              <span class="text-12px text-[#888] font-500">Source Language</span>
-              <ct-select
-                .value=${this.editingItem.from}
-                .options=${this.toOptions}
-                @ct-change=${(e2) => {
-      if (this.editingItem) {
-        this.editingItem.from = e2.detail.value;
-      }
-      this.requestUpdate();
-    }}
-              ></ct-select>
-            </label>
-            <span class="text-[#999] mt-24px">→</span>
-            <label class="flex-1 flex flex-col gap-4px">
-              <span class="text-12px text-[#888] font-500">Target Language</span>
-              <ct-select
-                .value=${this.editingItem.to}
-                .options=${this.toOptions}
-                @ct-change=${(e2) => {
-      if (this.editingItem) {
-        this.editingItem.to = e2.detail.value;
-      }
-      this.requestUpdate();
-    }}
-              ></ct-select>
-            </label>
-          </div>
-
-          <ct-textarea
-            label="Source Text"
-            .value=${this.editingItem.text}
-            @ct-change=${(e2) => {
-      if (this.editingItem) {
-        this.editingItem.text = e2.detail.value;
-      }
-      this.requestUpdate();
-    }}
-          ></ct-textarea>
-
-          <ct-textarea
-            label="Translation"
-            .value=${this.editingItem.value}
-            @ct-change=${(e2) => {
-      if (this.editingItem) {
-        this.editingItem.value = e2.detail.value;
-      }
-      this.requestUpdate();
-    }}
-          ></ct-textarea>
-
-          <ct-input
-            type="number"
-            label="Frequency"
-            .value=${String(this.editingItem.freq)}
-            min="0" step="1"
-            @ct-change=${(e2) => {
-      if (this.editingItem) {
-        this.editingItem.freq = Number(e2.detail.value);
-      }
-      this.requestUpdate();
-    }}
-          ></ct-input>
-
-          <div class="flex items-center justify-end gap-8px mt-8px">
-            <ct-button size="md" variant="outlined" @click=${this.cancelEdit}>Cancel</ct-button>
-            <ct-button size="md" variant="filled" @click=${this.saveEdit}>Save</ct-button>
-          </div>
-        </div>
-      </ct-dialog>
-    `;
-    }
-    renderLogsTab() {
-      this.logCount = logger.getAll().length;
-      const allLogs = logger.getAll();
-      const filtered = this.logLevelFilter === "all" ? allLogs : allLogs.filter((l2) => l2.level === this.logLevelFilter);
-      const levelFilterOptions = [
-        { label: `All (${allLogs.length})`, value: "all" },
-        { label: "Info", value: "info" },
-        { label: "Warn", value: "warn" },
-        { label: "Error", value: "error" }
-      ];
-      const levelColors = {
-        info: "#0088cc",
-        warn: "#e67e22",
-        error: "#e74c3c"
-      };
-      const levelBgColors = {
-        info: "#e8f4f8",
-        warn: "#fef3e2",
-        error: "#fde8e8"
-      };
-      return x`
-      <div class="flex flex-col h-full">
-        <div class="shrink-0">
-          <ct-section-header label="Operation Logs"></ct-section-header>
-          <div class="flex items-center justify-between text-12px text-[#888]">
-            <span>${this.logCount} items</span>
-            <div class="flex items-center gap-8px">
-              <ct-button size="sm" variant="ghost" square title="Refresh"
-                @click=${() => this.requestUpdate()}
-              >↻</ct-button>
-              <ct-button size="sm" variant="ghost" square title="Clear logs"
-                style="--ct-btn-color:#e74c3c;--ct-btn-hover-bg:#e74c3c;--ct-btn-hover-color:#fff"
-                @click=${() => {
+    clearLogs() {
       logger.clear();
-      this.requestUpdate();
-    }}
-              >🗑</ct-button>
-            </div>
-          </div>
-          <ct-divider class="my-16px"></ct-divider>
-          <div class="mb-12px">
-            <ct-radio-group
-              direction="horizontal"
-              name="log-level"
-              .value=${this.logLevelFilter}
-              .options=${levelFilterOptions}
-              @ct-change=${(e2) => {
-      this.logLevelFilter = e2.detail.value;
-      this.requestUpdate();
-    }}
-            ></ct-radio-group>
-          </div>
-        </div>
-        <div class="flex-1 overflow-y-auto min-h-0">
-          ${filtered.length > 0 ? x`
-              <div class="flex flex-col gap-2px">
-                ${[...filtered].reverse().map((l2) => {
-      const levelColor = levelColors[l2.level];
-      const levelBg = levelBgColors[l2.level];
-      return x`
-                    <div class="flex items-start gap-8px px-8px py-6px rounded-[4px] text-12px leading-[1.5] hover:bg-[#f9f9f9]">
-                      <span class="shrink-0 font-mono text-[#aaa] whitespace-nowrap">${l2.formattedTime}</span>
-                      <span class="shrink-0 inline-flex items-center px-5px py-1px rounded-[3px] font-medium text-10px leading-[16px] whitespace-nowrap"
-                        style="color: ${levelColor}; background: ${levelBg}">${l2.level}</span>
-                      <span class="flex-1 text-[#444] break-words">${l2.message}</span>
-                    </div>
-                  `;
-    })}
-              </div>
-            ` : x`<div class="text-13px text-[#888] text-center py-20px">No logs</div>`}
-        </div>
-      </div>
-    `;
+      this.state.logVersion++;
+      this.showToast(t("logs_cleared"));
+      this.notify();
     }
-    render() {
-      const tabs = [
-        { icon: x`<span>🌐</span>`, label: "Translate", value: "translate" },
-        { icon: x`<span>⚙️</span>`, label: "Provider", value: "provider" },
-        { icon: x`<span>🗃️</span>`, label: "Cache", value: "cache" },
-        { icon: x`<span>📋</span>`, label: "Logs", value: "logs" }
-      ];
-      return x`
-      <ct-dialog title="Setting">
-        <div slot="sidebar" class="flex flex-col h-full border-r-1px border-r-solid border-r-[#eee]">
-          <ct-tabs
-            class="flex-1 min-h-0"
-            .tabs=${tabs}
-            .active=${this.activeTab}
-            @ct-change=${(e2) => {
-      this.activeTab = e2.detail.value;
-    }}
-          ></ct-tabs>
-          <ct-divider></ct-divider>
-          <div class="py-8px flex justify-center">
-            <ct-button size="sm" variant="outlined"
-              style="--ct-btn-color:#e74c3c;--ct-btn-border:#e74c3c;--ct-btn-hover-bg:#e74c3c;--ct-btn-hover-color:#fff"
-              @click=${() => {
-      this.emit("reset-default", void 0);
-    }}
-            >Reset Config</ct-button>
-          </div>
-        </div>
-        ${this.activeTab === "translate" ? this.renderTranslateTab() : this.activeTab === "provider" ? this.renderProviderTab() : this.activeTab === "cache" ? this.renderCacheTab() : this.renderLogsTab()}
-      </ct-dialog>
-    `;
-    }
-  };
-  ChromeTranslateSettings.styles = i$3`
-    :host {
-      all: initial;
-      display: contents;
+    refreshLogs() {
+      this.state.logVersion++;
+      this.notify();
     }
 
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.static{position:static;}
-.mx-8px{margin-left:8px;margin-right:8px;}
-.my-16px{margin-top:16px;margin-bottom:16px;}
-.mb-12px{margin-bottom:12px;}
-.mt-1px{margin-top:1px;}
-.mt-24px{margin-top:24px;}
-.mt-4px{margin-top:4px;}
-.mt-8px{margin-top:8px;}
-.box-border{box-sizing:border-box;}
-.contents{display:contents;}
-.h-20px{height:20px;}
-.h-8px{height:8px;}
-.h-full{height:100%;}
-.min-h-0{min-height:0;}
-.min-w-0{min-width:0;}
-.w-20px{width:20px;}
-.w-68px{width:68px;}
-.w-full{width:100%;}
-.flex{display:flex;}
-.inline-flex{display:inline-flex;}
-.flex-1{flex:1 1 0%;}
-.shrink-0{flex-shrink:0;}
-.flex-col{flex-direction:column;}
-.cursor-default{cursor:default;}
-.cursor-pointer{cursor:pointer;}
-.items-start{align-items:flex-start;}
-.items-center{align-items:center;}
-.justify-end{justify-content:flex-end;}
-.justify-center{justify-content:center;}
-.justify-between{justify-content:space-between;}
-.gap-12px{gap:12px;}
-.gap-16px{gap:16px;}
-.gap-2px{gap:2px;}
-.gap-4px{gap:4px;}
-.gap-6px{gap:6px;}
-.gap-8px{gap:8px;}
-.overflow-hidden{overflow:hidden;}
-.overflow-y-auto{overflow-y:auto;}
-.whitespace-nowrap{white-space:nowrap;}
-.break-words{overflow-wrap:break-word;}
-.border-1px{border-width:1px;}
-.border-r-1px{border-right-width:1px;}
-.border-\\[\\#ddd\\]{--un-border-opacity:1;border-color:rgb(221 221 221 / var(--un-border-opacity));}
-.focus\\:border-\\[\\#00c4b6\\]:focus{--un-border-opacity:1;border-color:rgb(0 196 182 / var(--un-border-opacity));}
-.border-r-\\[\\#eee\\]{--un-border-opacity:1;--un-border-right-opacity:var(--un-border-opacity);border-right-color:rgb(238 238 238 / var(--un-border-right-opacity));}
-.rounded-\\[3px\\]{border-radius:3px;}
-.rounded-\\[4px\\]{border-radius:4px;}
-.rounded-\\[6px\\]{border-radius:6px;}
-.rounded-\\[8px\\]{border-radius:8px;}
-.border-none{border-style:none;}
-.border-solid{border-style:solid;}
-.border-r-solid{border-right-style:solid;}
-.bg-\\[\\#00c4b6\\]{--un-bg-opacity:1;background-color:rgb(0 196 182 / var(--un-bg-opacity)) /* #00c4b6 */;}
-.bg-\\[\\#e8f4f8\\]{--un-bg-opacity:1;background-color:rgb(232 244 248 / var(--un-bg-opacity)) /* #e8f4f8 */;}
-.bg-\\[\\#eee\\]{--un-bg-opacity:1;background-color:rgb(238 238 238 / var(--un-bg-opacity)) /* #eee */;}
-.bg-\\[\\#fafafa\\]{--un-bg-opacity:1;background-color:rgb(250 250 250 / var(--un-bg-opacity)) /* #fafafa */;}
-.bg-transparent{background-color:transparent /* transparent */;}
-.hover\\:bg-\\[\\#e8e8e8\\]:hover{--un-bg-opacity:1;background-color:rgb(232 232 232 / var(--un-bg-opacity)) /* #e8e8e8 */;}
-.hover\\:bg-\\[\\#f5f5f5\\]:hover{--un-bg-opacity:1;background-color:rgb(245 245 245 / var(--un-bg-opacity)) /* #f5f5f5 */;}
-.hover\\:bg-\\[\\#f9f9f9\\]:hover{--un-bg-opacity:1;background-color:rgb(249 249 249 / var(--un-bg-opacity)) /* #f9f9f9 */;}
-.focus\\:bg-\\[\\#fff\\]:focus{--un-bg-opacity:1;background-color:rgb(255 255 255 / var(--un-bg-opacity)) /* #fff */;}
-.p-0{padding:0;}
-.px-12px{padding-left:12px;padding-right:12px;}
-.px-5px{padding-left:5px;padding-right:5px;}
-.px-6px{padding-left:6px;padding-right:6px;}
-.px-8px{padding-left:8px;padding-right:8px;}
-.py-10px{padding-top:10px;padding-bottom:10px;}
-.py-1px{padding-top:1px;padding-bottom:1px;}
-.py-20px{padding-top:20px;padding-bottom:20px;}
-.py-6px{padding-top:6px;padding-bottom:6px;}
-.py-8px{padding-top:8px;padding-bottom:8px;}
-.text-center{text-align:center;}
-.text-10px{font-size:10px;}
-.text-11px{font-size:11px;}
-.text-12px{font-size:12px;}
-.text-13px{font-size:13px;}
-.text-\\[\\#0088cc\\]{--un-text-opacity:1;color:rgb(0 136 204 / var(--un-text-opacity)) /* #0088cc */;}
-.text-\\[\\#333\\]{--un-text-opacity:1;color:rgb(51 51 51 / var(--un-text-opacity)) /* #333 */;}
-.text-\\[\\#444\\]{--un-text-opacity:1;color:rgb(68 68 68 / var(--un-text-opacity)) /* #444 */;}
-.text-\\[\\#555\\]{--un-text-opacity:1;color:rgb(85 85 85 / var(--un-text-opacity)) /* #555 */;}
-.text-\\[\\#888\\]{--un-text-opacity:1;color:rgb(136 136 136 / var(--un-text-opacity)) /* #888 */;}
-.text-\\[\\#999\\],
-.text-\\#999{--un-text-opacity:1;color:rgb(153 153 153 / var(--un-text-opacity)) /* #999 */;}
-.text-\\[\\#aaa\\]{--un-text-opacity:1;color:rgb(170 170 170 / var(--un-text-opacity)) /* #aaa */;}
-.text-\\[\\#ccc\\]{--un-text-opacity:1;color:rgb(204 204 204 / var(--un-text-opacity)) /* #ccc */;}
-.hover\\:text-\\[\\#0088cc\\]:hover{--un-text-opacity:1;color:rgb(0 136 204 / var(--un-text-opacity)) /* #0088cc */;}
-.hover\\:text-\\[\\#e74c3c\\]:hover{--un-text-opacity:1;color:rgb(231 76 60 / var(--un-text-opacity)) /* #e74c3c */;}
-.font-500,
-.font-medium{font-weight:500;}
-.leading-\\[1\\.4\\]{line-height:1.4;}
-.leading-\\[1\\.5\\]{line-height:1.5;}
-.leading-\\[16px\\]{line-height:16px;}
-.leading-\\[18px\\]{line-height:18px;}
-.leading-none{line-height:1;}
-.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;}
-.opacity-0{opacity:0;}
-.group:hover .group-hover\\:opacity-100{opacity:1;}
-.outline-none{outline:2px solid transparent;outline-offset:2px;}
-.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-width{transition-property:width;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-duration-0\\.15s{transition-duration:0.15s;}
-.transition-duration-0\\.2s{transition-duration:0.2s;}
-.transition-duration-0\\.3s{transition-duration:0.3s;};
-  `;
-  __decorateClass$2([
-    n2({ type: Object })
-  ], ChromeTranslateSettings.prototype, "language", 2);
-  __decorateClass$2([
-    n2({ type: String })
-  ], ChromeTranslateSettings.prototype, "provider", 2);
-  __decorateClass$2([
-    n2({ type: String })
-  ], ChromeTranslateSettings.prototype, "mode", 2);
-  __decorateClass$2([
-    n2({ type: String })
-  ], ChromeTranslateSettings.prototype, "displayMode", 2);
-  __decorateClass$2([
-    n2({ type: Number })
-  ], ChromeTranslateSettings.prototype, "batchSize", 2);
-  __decorateClass$2([
-    n2({ type: Boolean })
-  ], ChromeTranslateSettings.prototype, "selectionTranslate", 2);
-  __decorateClass$2([
-    n2({ type: String })
-  ], ChromeTranslateSettings.prototype, "openaiApiKey", 2);
-  __decorateClass$2([
-    n2({ type: String })
-  ], ChromeTranslateSettings.prototype, "openaiBaseUrl", 2);
-  __decorateClass$2([
-    n2({ type: String })
-  ], ChromeTranslateSettings.prototype, "openaiModel", 2);
-  __decorateClass$2([
-    n2({ type: String })
-  ], ChromeTranslateSettings.prototype, "openaiPrompt", 2);
-  __decorateClass$2([
-    n2({ type: Array })
-  ], ChromeTranslateSettings.prototype, "openaiModels", 2);
-  __decorateClass$2([
-    n2({ type: Boolean })
-  ], ChromeTranslateSettings.prototype, "openaiModelsLoading", 2);
-  __decorateClass$2([
-    n2({ type: String })
-  ], ChromeTranslateSettings.prototype, "openaiModelsError", 2);
-  __decorateClass$2([
-    n2({ type: Number })
-  ], ChromeTranslateSettings.prototype, "openaiTemperature", 2);
-  __decorateClass$2([
-    n2({ type: Number })
-  ], ChromeTranslateSettings.prototype, "openaiMaxTokens", 2);
-  __decorateClass$2([
-    n2({ type: Object })
-  ], ChromeTranslateSettings.prototype, "translateCache", 2);
-  __decorateClass$2([
-    n2({ type: String })
-  ], ChromeTranslateSettings.prototype, "activeTab", 2);
-  __decorateClass$2([
-    r()
-  ], ChromeTranslateSettings.prototype, "cacheSearch", 2);
-  __decorateClass$2([
-    r()
-  ], ChromeTranslateSettings.prototype, "cacheLimit", 2);
-  __decorateClass$2([
-    r()
-  ], ChromeTranslateSettings.prototype, "cacheOrder", 2);
-  __decorateClass$2([
-    r()
-  ], ChromeTranslateSettings.prototype, "editingItem", 2);
-  __decorateClass$2([
-    r()
-  ], ChromeTranslateSettings.prototype, "logLevelFilter", 2);
-  __decorateClass$2([
-    r()
-  ], ChromeTranslateSettings.prototype, "logCount", 2);
-  __decorateClass$2([
-    e("ct-dialog")
-  ], ChromeTranslateSettings.prototype, "dialogEl", 2);
-  __decorateClass$2([
-    e("#edit-dialog")
-  ], ChromeTranslateSettings.prototype, "editDialogEl", 2);
-  ChromeTranslateSettings = __decorateClass$2([
-    t("chrome-translate-settings")
-  ], ChromeTranslateSettings);
-  var __defProp$1 = Object.defineProperty;
-  var __getOwnPropDesc$1 = Object.getOwnPropertyDescriptor;
-  var __decorateClass$1 = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$1(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp$1(target, key, result);
-    return result;
-  };
-  const DEFAULT_CONFIG = {
-    position: { x: "", y: "" },
-    side: "right",
-    language: { from: "auto", to: "" },
-    provider: "chrome",
-    mode: "text",
-    displayMode: "bilingual",
-    selectionTranslate: true,
-    batchSize: 6,
-    openai: {
-      apiKey: "",
-      baseUrl: "https://api.openai.com/v1",
-      model: "gpt-4o-mini",
-      prompt: "You are a professional translator. Translate the following text from {from} to {to}. Return only the translated text, no explanation, no notes. The text contains critical markup tags like <c1>, <c2>, <c3> etc. Each tag's opening <cN> and closing </cN> wrap a single contiguous text span. You MUST preserve ALL of these tags exactly as-is, in the exact same order and position, and keep each tag's content as one continuous segment. Never split a tag's inner content across different parts of the sentence. Never remove, merge, reorder, or restructure any of these tags in any circumstance.",
-      temperature: 0.3,
-      maxTokens: 1024
+
+openSelectionPopover(anchor) {
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const vh = document.documentElement.clientHeight || window.innerHeight;
+      this.state.selection.posX = clamp(anchor.left, 12, Math.max(12, vw - 356));
+      this.state.selection.posY = clamp(anchor.bottom + 8, 64, Math.max(64, vh - 220));
+      this.state.selection.phase = "popover";
+      this.state.selection.loading = true;
+      this.state.selection.error = "";
+      this.state.selection.translatedText = "";
+      this.state.selection.cached = false;
+      this.notify();
+      void this.performSelectionTranslate();
     }
-  };
-  let ChromeTranslateBall = class extends i {
-    constructor() {
-      super(...arguments);
-      this.moving = false;
-      this.isTranslating = false;
-      this.provider = "chrome";
-      this.openaiApiKey = "";
-      this.openaiBaseUrl = "https://api.openai.com/v1";
-      this.openaiModel = "gpt-4o-mini";
-      this.openaiPrompt = "";
-      this.openaiModels = [];
-      this.openaiModelsLoading = false;
-      this.openaiModelsError = "";
-      this.mode = DEFAULT_CONFIG.mode;
-      this.displayMode = DEFAULT_CONFIG.displayMode;
-      this.batchSize = DEFAULT_CONFIG.batchSize;
-      this.selectionTranslate = DEFAULT_CONFIG.selectionTranslate;
-      this.openaiTemperature = DEFAULT_CONFIG.openai.temperature;
-      this.openaiMaxTokens = DEFAULT_CONFIG.openai.maxTokens;
-      this.config = _GM_getValue(STORAGE_CONFIG_KEY, DEFAULT_CONFIG);
-      this.openaiProvider = new OpenAITranslator();
-      this.dragging = false;
-      this.isAllowedTranslate = true;
-      this.startX = null;
-      this.startY = null;
-      this.onMouseDown = (e2) => {
-        if (e2.button !== 0) {
-          return;
-        }
-        this.startX = e2.clientX;
-        this.startY = e2.clientY;
-        this.moving = false;
-        const ball = this.ballEl;
-        if (ball) {
-          ball.style.transition = "none";
-        }
-      };
-      this.onMouseUp = () => {
-        this.startX = null;
-        this.startY = null;
-        const ball = this.ballEl;
-        if (!ball || !this.dragging) {
-          return;
-        }
-        this.dragging = false;
-        this.isAllowedTranslate = false;
-        this.moving = false;
-        ball.style.transition = "all 0.3s ease";
-        ball.style.cursor = "pointer";
-        const rect = ball.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const side = centerX < window.innerWidth / 2 ? "left" : "right";
-        ball.setAttribute("data-side", side);
-        const x2 = ball.style.getPropertyValue("--x");
-        const y3 = ball.style.getPropertyValue("--y");
-        ball.style.removeProperty("--x");
-        _GM_setValue(STORAGE_CONFIG_KEY, {
-          ...this.config,
-          position: { x: x2, y: y3 },
-          side
-        });
-      };
-      this.onTranslate = debounce(async () => {
-        if (!this.isAllowedTranslate) {
-          this.isAllowedTranslate = true;
-          return;
-        }
-        const t2 = this.rendererCtrl;
-        if (!t2) {
-          return;
-        }
-        const { from, to } = t2.instance.language;
-        if (from === to) {
-          console.warn("Translation from and to are the same.");
-          return;
-        }
-        if (t2.isTranslating()) {
-          t2.stop();
-          t2.instance.clearElements();
-          logger.info("Translate stopped (toggle off)");
-        } else {
-          t2.start();
-          logger.info(`Translate started (${from}→${to})`);
-        }
-        this.isTranslating = t2.isTranslating();
-      }, 500, true);
-      this.onOpenSetting = () => {
-        this.settingsDialog?.show();
-        if (this.provider === "openai") {
-          if (this.openaiPrompt === "") {
-            this.openaiPrompt = DEFAULT_CONFIG.openai.prompt;
-            this.onOpenAIConfigChange("prompt", DEFAULT_CONFIG.openai.prompt);
-          }
-          if (this.openaiModels.length === 0) {
-            void this.fetchModels();
-          }
-        }
-      };
+    retrySelection() {
+      this.state.selection.loading = true;
+      this.state.selection.error = "";
+      this.notify();
+      void this.performSelectionTranslate();
     }
-    connectedCallback() {
-      super.connectedCallback();
-      this.config = {
-        ...DEFAULT_CONFIG,
-        ...this.config,
-        language: { ...DEFAULT_CONFIG.language, ...this.config.language },
-        openai: { ...DEFAULT_CONFIG.openai, ...this.config.openai }
-      };
-      this.language = { ...this.config.language };
-      this.provider = this.config.provider;
-      this.mode = this.config.mode;
-      this.displayMode = this.config.displayMode;
-      this.batchSize = this.config.batchSize;
-      this.selectionTranslate = this.config.selectionTranslate;
-      this.openaiApiKey = this.config.openai.apiKey;
-      this.openaiBaseUrl = this.config.openai.baseUrl;
-      this.openaiModel = this.config.openai.model;
-      this.openaiPrompt = this.config.openai.prompt;
-      this.openaiTemperature = this.config.openai.temperature;
-      this.openaiMaxTokens = this.config.openai.maxTokens;
-      this.openaiProvider.updateConfig(this.config.openai);
-      this.throttledMouseMove = throttle(this.onMouseMove.bind(this), 16);
-      document.addEventListener("mousemove", this.throttledMouseMove);
-      document.addEventListener("mouseup", this.onMouseUp);
-      void this.initTranslate();
-    }
-    disconnectedCallback() {
-      super.disconnectedCallback();
-      document.removeEventListener("mousemove", this.throttledMouseMove);
-      document.removeEventListener("mouseup", this.onMouseUp);
-      this.throttledMouseMove.cancel();
-      this.cleanupUrlWatch?.();
-      this.cleanupScrollbarWatch?.();
-    }
-    firstUpdated() {
-      const y3 = this.config.position.y;
-      const ball = this.ballEl;
-      if (y3) {
-        ball.style.setProperty("--y", y3);
-      }
-      this.cleanupScrollbarWatch = watchScrollbarChange((info) => {
-        Object.assign(SCROLLBAR_INFO, info);
-        this.setScrollbarProperty(this.ballEl);
-      });
-      this.setScrollbarProperty(this.ballEl);
-      ball.getBoundingClientRect();
-      ball.style.transition = "all 0.3s ease";
-    }
-    setScrollbarProperty(el) {
-      el.style.setProperty("--scrollbar-width", `${SCROLLBAR_INFO.width}px`);
-      el.style.setProperty("--scrollbar-height", `${SCROLLBAR_INFO.height}px`);
-    }
-    async initTranslate() {
-      const options = { ...this.config.language };
-      if (options.from === "auto") {
-        Reflect.deleteProperty(options, "from");
-      }
-      const t2 = await useTranslate(options);
-      this.rendererCtrl = t2;
-      this.translateCache = t2.instance.translateCache;
-      t2.instance.useHTML = this.mode === "html";
-      t2.instance.batchSize = this.batchSize;
-      t2.instance.mode = this.displayMode;
-      const translator = t2.instance.translator;
-      translator.registerProvider("openai", this.openaiProvider);
-      if (this.provider === "openai") {
-        translator.setProvider("openai");
-      }
-      const to = this.config.language.to;
-      if (to) {
-        this.language = { ...this.language, to };
-        const from = this.language.from === "auto" ? await translator.detectPageLanguage() : this.language.from;
-        t2.instance.setLanguage({ from, to });
-      } else {
-        this.language = { ...this.language, to: t2.instance.language.to };
-      }
-      this.cleanupUrlWatch = useWatchUrlChange((newUrl, oldUrl) => {
-        if (this.isTranslating && newUrl !== oldUrl) {
-          t2.instance.clearElements();
-          t2.start();
-        }
-      });
-      logger.info(`Translation engine initialized, from=${options.from ?? "auto"}, to=${options.to}`);
-    }
-    onMouseMove(e2) {
-      const ball = this.ballEl;
-      if (!ball || this.startX === null || this.startY === null) {
+    async performSelectionTranslate() {
+      const selection = this.state.selection;
+      const language = this.state.config.language;
+      if (!language?.to) {
+        selection.loading = false;
+        selection.error = t("selection_error");
+        this.notify();
         return;
       }
-      const dx = e2.clientX - this.startX;
-      const dy = e2.clientY - this.startY;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-      if (distance > 5) {
-        this.dragging = true;
-      }
-      if (!this.dragging) {
-        return;
-      }
-      this.moving = true;
-      ball.style.cursor = "move";
-      const bw = ball.offsetWidth;
-      const bh = ball.offsetHeight;
-      const x2 = clamp(e2.clientX - bw / 2, 0, window.innerWidth - bw);
-      const y3 = clamp(e2.clientY - bh / 2, 0, window.innerHeight - bh);
-      ball.style.setProperty("--x", `${x2}px`);
-      ball.style.setProperty("--y", `${y3}px`);
-    }
-    async fetchModels() {
-      if (this.openaiModelsLoading) {
-        return;
-      }
-      this.openaiModelsLoading = true;
-      this.openaiModelsError = "";
       try {
-        this.openaiModels = await this.openaiProvider.fetchModels();
-        if (this.openaiModels.length > 0 && !this.openaiModels.includes(this.openaiModel)) {
-          this.onOpenAIConfigChange("model", this.openaiModels[0]);
-        }
-      } catch (err) {
-        this.openaiModelsError = err instanceof Error ? err.message : "Unknown error";
-      } finally {
-        this.openaiModelsLoading = false;
-      }
-    }
-    async onSelectLanguage(target, value) {
-      this.language = { ...this.language, [target]: value };
-      logger.info(`Language changed: ${target}=${value}`);
-      const t2 = this.rendererCtrl;
-      if (!t2) {
-        return;
-      }
-      const detectPageLanguage = () => t2.instance.translator.detectPageLanguage();
-      const from = target === "from" ? value === "auto" ? await detectPageLanguage() : value : this.language.from === "auto" ? await detectPageLanguage() : this.language.from;
-      const to = target === "to" ? value : this.language.to;
-      t2.instance.setLanguage({ from, to });
-      _GM_setValue(STORAGE_CONFIG_KEY, {
-        ...this.config,
-        language: this.language
-      });
-    }
-    onProviderChange(value) {
-      this.provider = value;
-      this.rendererCtrl?.instance.translator.setProvider(value);
-      _GM_setValue(STORAGE_CONFIG_KEY, {
-        ...this.config,
-        provider: value
-      });
-      if (value === "openai") {
-        void this.fetchModels();
-      }
-    }
-    onOpenAIConfigChange(field, value) {
-      this.openaiApiKey = field === "apiKey" ? value : this.openaiApiKey;
-      this.openaiBaseUrl = field === "baseUrl" ? value : this.openaiBaseUrl;
-      this.openaiModel = field === "model" ? value : this.openaiModel;
-      this.openaiPrompt = field === "prompt" ? value : this.openaiPrompt;
-      this.openaiTemperature = field === "temperature" ? Number(value) : this.openaiTemperature;
-      this.openaiMaxTokens = field === "maxTokens" ? Number(value) : this.openaiMaxTokens;
-      const openai = {
-        apiKey: this.openaiApiKey,
-        baseUrl: this.openaiBaseUrl,
-        model: this.openaiModel,
-        prompt: this.openaiPrompt,
-        temperature: this.openaiTemperature,
-        maxTokens: this.openaiMaxTokens
-      };
-      this.openaiProvider.updateConfig(openai);
-      _GM_setValue(STORAGE_CONFIG_KEY, {
-        ...this.config,
-        openai
-      });
-    }
-    onModeChange(value) {
-      this.mode = value;
-      if (this.rendererCtrl) {
-        this.rendererCtrl.instance.useHTML = value === "html";
-      }
-      _GM_setValue(STORAGE_CONFIG_KEY, {
-        ...this.config,
-        mode: value
-      });
-    }
-    onDisplayModeChange(value) {
-      this.displayMode = value;
-      if (this.rendererCtrl) {
-        this.rendererCtrl.instance.mode = value;
-      }
-      _GM_setValue(STORAGE_CONFIG_KEY, {
-        ...this.config,
-        displayMode: value
-      });
-    }
-    onBatchSizeChange(value) {
-      this.batchSize = value;
-      if (this.rendererCtrl) {
-        this.rendererCtrl.instance.batchSize = value;
-      }
-      _GM_setValue(STORAGE_CONFIG_KEY, {
-        ...this.config,
-        batchSize: value
-      });
-    }
-    onSelectionTranslateChange(value) {
-      this.selectionTranslate = value;
-      _GM_setValue(STORAGE_CONFIG_KEY, {
-        ...this.config,
-        selectionTranslate: value
-      });
-    }
-    async resetToDefault() {
-      const confirmed = await CtConfirm.show({
-        title: "Reset Settings",
-        message: "Reset all settings to default values?",
-        confirmText: "Reset",
-        cancelText: "Cancel",
-        danger: true
-      });
-      if (!confirmed) {
-        return;
-      }
-      _GM_setValue(STORAGE_CONFIG_KEY, structuredClone(DEFAULT_CONFIG));
-      this.config = {
-        ...DEFAULT_CONFIG,
-        language: { ...DEFAULT_CONFIG.language },
-        openai: { ...DEFAULT_CONFIG.openai }
-      };
-      this.language = { ...DEFAULT_CONFIG.language };
-      this.provider = DEFAULT_CONFIG.provider;
-      this.mode = DEFAULT_CONFIG.mode;
-      this.displayMode = DEFAULT_CONFIG.displayMode;
-      this.selectionTranslate = DEFAULT_CONFIG.selectionTranslate;
-      this.batchSize = DEFAULT_CONFIG.batchSize;
-      this.openaiApiKey = DEFAULT_CONFIG.openai.apiKey;
-      this.openaiBaseUrl = DEFAULT_CONFIG.openai.baseUrl;
-      this.openaiModel = DEFAULT_CONFIG.openai.model;
-      this.openaiPrompt = DEFAULT_CONFIG.openai.prompt;
-      this.openaiTemperature = DEFAULT_CONFIG.openai.temperature;
-      this.openaiMaxTokens = DEFAULT_CONFIG.openai.maxTokens;
-      this.openaiModels = [];
-      this.openaiModelsLoading = false;
-      this.openaiModelsError = "";
-      this.isTranslating = false;
-      this.openaiProvider.updateConfig(DEFAULT_CONFIG.openai);
-      const t2 = this.rendererCtrl;
-      if (t2) {
-        t2.instance.useHTML = DEFAULT_CONFIG.mode === "html";
-        t2.instance.batchSize = DEFAULT_CONFIG.batchSize;
-        t2.instance.mode = DEFAULT_CONFIG.displayMode;
-        t2.instance.translator.setProvider("chrome");
-        if (t2.isTranslating()) {
-          t2.stop();
-          t2.instance.clearElements();
-        }
-        void t2.instance.translator.detectPageLanguage().then((lang) => {
-          t2.instance.setLanguage({ from: lang, to: DEFAULT_CONFIG.language.to });
-        });
-      }
-      this.settingsDialog?.close();
-      logger.info("Settings reset to default");
-    }
-    onSettingsEvent(e2) {
-      const { type, detail } = e2;
-      switch (type) {
-        case "language-change":
-          void this.onSelectLanguage(detail.target, detail.value);
-          break;
-        case "mode-change":
-          this.onModeChange(detail.value);
-          break;
-        case "display-mode-change":
-          this.onDisplayModeChange(detail.value);
-          break;
-        case "batch-size-change":
-          this.onBatchSizeChange(detail.value);
-          break;
-        case "selection-translate-change":
-          this.onSelectionTranslateChange(detail.value);
-          break;
-        case "provider-change":
-          this.onProviderChange(detail.value);
-          break;
-        case "openai-config-change":
-          this.onOpenAIConfigChange(detail.field, detail.value);
-          break;
-        case "fetch-models":
-          void this.fetchModels();
-          break;
-        case "reset-default":
-          this.resetToDefault();
-          break;
-      }
-    }
-    render() {
-      return x`
-      <div class="select-none touch-none">
-        <div
-          data-side=${this.config.side}
-          class="ct-ball bg-white text-white flex items-center justify-center shadow-[0_8px_16px_rgba(0,0,0,.25)] cursor-pointer ${this.moving ? "rounded-full! p-0!" : ""}"
-          style="--scrollbar-width: ${SCROLLBAR_INFO.width}px"
-          @click=${this.onTranslate}
-          @mousedown=${this.onMouseDown}
-          @contextmenu=${(e2) => e2.preventDefault()}
-        >
-          <div class="relative w-[28px] h-[28px] flex items-center justify-center rounded-full bg-[#00c4b6]">
-            <span class="w-5 h-5 flex items-center justify-center">${languageIcon}</span>
-            ${this.isTranslating ? x`
-              <span class="ct-check-icon absolute bottom-[-2px] right-0 w-[12px] h-[12px] rounded-full bg-[rgba(0,200,0,.8)] text-white flex items-center justify-center">${checkIcon}</span>
-            ` : E}
-          </div>
-          <div class="ct-setting-wrap text-black" ?hidden=${this.moving} @click=${(e2) => e2.stopPropagation()}>
-            <div class="w-[calc(var(--size)-4px)] h-[calc(var(--size)-4px)] bg-white cursor-pointer flex items-center justify-center shadow-[0_8px_16px_rgba(0,0,0,.25)] rounded-[20px]" @click=${this.onOpenSetting}>
-              ${settingIcon}
-            </div>
-          </div>
-        </div>
-
-        <chrome-translate-settings
-          .language=${this.language}
-          .provider=${this.provider}
-          .mode=${this.mode}
-          .displayMode=${this.displayMode}
-          .batchSize=${this.batchSize}
-          .selectionTranslate=${this.selectionTranslate}
-          .openaiApiKey=${this.openaiApiKey}
-          .openaiBaseUrl=${this.openaiBaseUrl}
-          .openaiModel=${this.openaiModel}
-          .openaiPrompt=${this.openaiPrompt}
-          .openaiModels=${this.openaiModels}
-          .openaiModelsLoading=${this.openaiModelsLoading}
-          .openaiModelsError=${this.openaiModelsError}
-          .openaiTemperature=${this.openaiTemperature}
-          .openaiMaxTokens=${this.openaiMaxTokens}
-          .translateCache=${this.translateCache}
-          @language-change=${this.onSettingsEvent}
-          @mode-change=${this.onSettingsEvent}
-          @display-mode-change=${this.onSettingsEvent}
-          @batch-size-change=${this.onSettingsEvent}
-          @selection-translate-change=${this.onSettingsEvent}
-          @provider-change=${this.onSettingsEvent}
-          @openai-config-change=${this.onSettingsEvent}
-          @fetch-models=${this.onSettingsEvent}
-          @reset-default=${this.onSettingsEvent}
-        ></chrome-translate-settings>
-      </div>
-    `;
-    }
-  };
-  ChromeTranslateBall.styles = i$3`
-    :host {
-      all: initial;
-    }
-
-    .ct-ball {
-      --size: 40px;
-      --x: 0px;
-      --y: calc(50vh - var(--size) / 2);
-      position: fixed;
-      top: 0;
-      z-index: 999999999;
-      width: var(--size);
-      height: var(--size);
-      transform: translate(var(--x), var(--y));
-      transition: all 0.3s ease;
-    }
-
-    .ct-ball[data-side="left"] {
-      border-top-right-radius: 20px;
-      border-bottom-right-radius: 20px;
-    }
-    .ct-ball[data-side="left"]:hover {
-      --x: 0;
-      padding-left: 10px;
-    }
-    .ct-ball[data-side="left"]:hover .ct-setting-wrap { left: 6px; }
-
-    .ct-ball[data-side="right"] {
-      --x: calc(100vw - var(--size) - var(--scrollbar-width));
-      --offset: calc(var(--scrollbar-width) + 10px);
-      border-top-left-radius: 20px;
-      border-bottom-left-radius: 20px;
-      padding-right: var(--offset);
-    }
-    .ct-ball[data-side="right"]:hover {
-      --x: calc(100vw - var(--size) - var(--offset));
-    }
-    .ct-ball[data-side="right"]:hover .ct-setting-wrap { right: calc(var(--scrollbar-width) + 6px); }
-    .ct-ball[data-side="right"] .ct-check-icon { left: 0; right: unset; }
-
-    .ct-setting-wrap {
-      position: absolute;
-      transition: all 0.3s ease;
-      top: var(--size);
-      padding-top: 10px;
-    }
-    .ct-ball[data-side="left"] .ct-setting-wrap { left: calc(var(--size) * -1); }
-    .ct-ball[data-side="right"] .ct-setting-wrap { right: calc(var(--size) * -1); }
-
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.absolute{position:absolute;}
-.fixed{position:fixed;}
-.relative{position:relative;}
-.static{position:static;}
-.bottom-\\[-2px\\]{bottom:-2px;}
-.right-0{right:0;}
-.h-\\[12px\\]{height:12px;}
-.h-\\[28px\\]{height:28px;}
-.h-\\[calc\\(var\\(--size\\)-4px\\)\\]{height:calc(var(--size) - 4px);}
-.h-5{height:1.25rem;}
-.w-\\[12px\\]{width:12px;}
-.w-\\[28px\\]{width:28px;}
-.w-\\[calc\\(var\\(--size\\)-4px\\)\\]{width:calc(var(--size) - 4px);}
-.w-5{width:1.25rem;}
-.flex{display:flex;}
-.transform{transform:translateX(var(--un-translate-x)) translateY(var(--un-translate-y)) translateZ(var(--un-translate-z)) rotate(var(--un-rotate)) rotateX(var(--un-rotate-x)) rotateY(var(--un-rotate-y)) rotateZ(var(--un-rotate-z)) skewX(var(--un-skew-x)) skewY(var(--un-skew-y)) scaleX(var(--un-scale-x)) scaleY(var(--un-scale-y)) scaleZ(var(--un-scale-z));}
-.cursor-pointer{cursor:pointer;}
-.touch-none{touch-action:none;}
-.select-none{-webkit-user-select:none;user-select:none;}
-.items-center{align-items:center;}
-.justify-center{justify-content:center;}
-.rounded-\\[20px\\]{border-radius:20px;}
-.rounded-full{border-radius:9999px;}
-.rounded-full\\!{border-radius:9999px !important;}
-.bg-\\[\\#00c4b6\\]{--un-bg-opacity:1;background-color:rgb(0 196 182 / var(--un-bg-opacity)) /* #00c4b6 */;}
-.bg-\\[rgba\\(0\\,200\\,0\\,\\.8\\)\\]{--un-bg-opacity:.8;background-color:rgba(0, 200, 0, var(--un-bg-opacity)) /* rgba(0,200,0,.8) */;}
-.bg-white{--un-bg-opacity:1;background-color:rgb(255 255 255 / var(--un-bg-opacity)) /* #fff */;}
-.p-0\\!{padding:0 !important;}
-.px{padding-left:1rem;padding-right:1rem;}
-.text-black{--un-text-opacity:1;color:rgb(0 0 0 / var(--un-text-opacity)) /* #000 */;}
-.text-white{--un-text-opacity:1;color:rgb(255 255 255 / var(--un-text-opacity)) /* #fff */;}
-.shadow-\\[0_8px_16px_rgba\\(0\\,0\\,0\\,\\.25\\)\\]{--un-shadow:0 8px 16px var(--un-shadow-color, rgba(0, 0, 0, .25));box-shadow:var(--un-ring-offset-shadow), var(--un-ring-shadow), var(--un-shadow);}
-.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.ease{transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);};
-  `;
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "moving", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "isTranslating", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "language", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "provider", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "openaiApiKey", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "openaiBaseUrl", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "openaiModel", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "openaiPrompt", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "openaiModels", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "openaiModelsLoading", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "openaiModelsError", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "mode", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "displayMode", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "batchSize", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "selectionTranslate", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "openaiTemperature", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "openaiMaxTokens", 2);
-  __decorateClass$1([
-    r()
-  ], ChromeTranslateBall.prototype, "translateCache", 2);
-  __decorateClass$1([
-    e(".ct-ball")
-  ], ChromeTranslateBall.prototype, "ballEl", 2);
-  __decorateClass$1([
-    e("chrome-translate-settings")
-  ], ChromeTranslateBall.prototype, "settingsDialog", 2);
-  ChromeTranslateBall = __decorateClass$1([
-    t("chrome-translate-ball")
-  ], ChromeTranslateBall);
-  var __defProp = Object.defineProperty;
-  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
-  var __decorateClass = (decorators, target, key, kind) => {
-    var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc(target, key) : target;
-    for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-      if (decorator = decorators[i2])
-        result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-    if (kind && result) __defProp(target, key, result);
-    return result;
-  };
-  let ChromeTranslateSelection = class extends i {
-    constructor() {
-      super(...arguments);
-      this.translator = translatorInstance;
-      this.cache = cache;
-      this.detectedFrom = null;
-      this.phase = "hidden";
-      this.selectedText = "";
-      this.translatedText = "";
-      this.loading = false;
-      this.error = "";
-      this.posX = 0;
-      this.posY = 0;
-      this.onMouseDown = (e2) => {
-        clearTimeout(this.showButtonTimer);
-        if (this.phase === "hidden") {
-          return;
-        }
-        const target = e2.target;
-        if (this.renderRoot.contains(target)) {
-          return;
-        }
-        this.phase = "hidden";
-      };
-      this.onMouseUp = () => {
-        if (this.phase !== "hidden") {
-          return;
-        }
-        const stored = _GM_getValue(STORAGE_CONFIG_KEY, {});
-        if (stored?.selectionTranslate === false) {
-          return;
-        }
-        const text = this.getSelectedText();
-        if (!text || text.length > 2e3) {
-          return;
-        }
-        const pos = this.getSelectionRect();
-        if (!pos) {
-          return;
-        }
-        this.selectedText = text;
-        this.posX = pos.x + 12;
-        this.posY = pos.y - 20;
-        clearTimeout(this.showButtonTimer);
-        this.showButtonTimer = setTimeout(() => {
-          logger.info(`Selection translate button shown (${text.length} chars)`);
-          this.phase = "button";
-        }, 500);
-      };
-      this.onKeyDown = (e2) => {
-        if (e2.key === "Escape" && this.phase !== "hidden") {
-          clearTimeout(this.showButtonTimer);
-          this.phase = "hidden";
-        }
-      };
-      this.onScroll = () => {
-        clearTimeout(this.showButtonTimer);
-        this.phase = "hidden";
-      };
-    }
-    getSelectedText() {
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.rangeCount) {
-        return "";
-      }
-      return sel.toString().trim();
-    }
-    getSelectionRect() {
-      const sel = window.getSelection();
-      if (!sel || !sel.rangeCount) {
-        return null;
-      }
-      const rect = sel.getRangeAt(0).getBoundingClientRect();
-      if (!rect || rect.width === 0 && rect.height === 0) {
-        return null;
-      }
-      return { x: rect.right, y: rect.top };
-    }
-    async onTranslate(e2) {
-      const btn = e2.currentTarget;
-      const btnRect = btn.getBoundingClientRect();
-      this.posX = btnRect.left + btnRect.width / 2;
-      this.posY = btnRect.bottom + 8;
-      const margin = 8;
-      this.posX = Math.max(margin, Math.min(innerWidth - margin, this.posX));
-      this.posY = Math.max(margin, Math.min(innerHeight - margin, this.posY));
-      this.loading = true;
-      this.error = "";
-      this.phase = "popup";
-      window.getSelection()?.removeAllRanges();
-      try {
-        const stored = _GM_getValue(STORAGE_CONFIG_KEY, {});
-        const language = stored?.language;
-        if (!language?.to) {
-          logger.info("Selection translate skipped (no target language configured)");
-          return;
-        }
         let from = language.from;
         if (from === "auto") {
-          if (!this.detectedFrom) {
-            this.detectedFrom = await this.translator.detectPageLanguage();
-          }
-          from = this.detectedFrom;
+          from = this.detectedFrom ?? await this.detectPageLanguage(this.state.config.provider === "chrome");
         }
+        selection.from = from ?? "";
+        selection.to = language.to;
         if (from && from === language.to) {
-          logger.info(`Selection translate skipped (${from} === ${language.to})`);
-          this.translatedText = this.selectedText;
+          selection.translatedText = selection.selectedText;
+          selection.loading = false;
+          this.notify();
           return;
         }
         logger.info(`Selection translate started (${from}→${language.to})`);
-        let openaiProvider = this.translator.getProvider("openai");
+        const translator = this.translator;
+        let openaiProvider = translator.getProvider("openai");
         if (!openaiProvider) {
           openaiProvider = new OpenAITranslator();
-          this.translator.registerProvider("openai", openaiProvider);
+          translator.registerProvider("openai", openaiProvider);
         }
-        if (stored?.openai) {
-          openaiProvider.updateConfig(stored.openai);
-        }
-        if (stored?.provider === "openai") {
-          this.translator.setProvider("openai");
-        } else {
-          this.translator.setProvider("chrome");
-        }
-        const cacheKey = `${from}->${language.to}:${this.selectedText}`;
-        const cached = this.cache.get(cacheKey);
+        openaiProvider.updateConfig(this.state.config.openai);
+        translator.setProvider(this.state.config.provider);
+        const cache2 = this.state.cache;
+        const cacheKey = `${from}->${language.to}:${selection.selectedText}`;
+        const cached = cache2?.get(cacheKey);
         if (cached) {
+          selection.translatedText = cached;
+          selection.cached = true;
+          selection.loading = false;
           logger.info(`Selection translate cache hit (${from}→${language.to})`);
-          this.translatedText = cached;
+          this.notify();
           return;
         }
-        const result = await this.translator.translate({
+        const result = await translator.translate({
           from,
           to: language.to,
-          text: this.selectedText
+          text: selection.selectedText
         });
-        this.cache.set(cacheKey, result);
-        this.translatedText = result;
+        cache2?.set(cacheKey, result);
+        this.state.cacheVersion++;
+        selection.translatedText = result;
+        selection.cached = false;
+        selection.loading = false;
         logger.info(`Selection translate completed (${from}→${language.to})`);
-      } catch (e22) {
-        const msg = typeof e22 === "string" ? e22 : e22?.message ?? "";
+        this.notify();
+      } catch (e) {
+        const msg = typeof e === "string" ? e : e?.message ?? "";
+        selection.loading = false;
+        selection.error = msg || t("selection_error");
         logger.error(`Selection translate failed: ${msg}`);
-        if (!msg) {
-          this.error = "Translation failed. Check your provider configuration.";
-        } else {
-          this.error = msg;
-        }
-      } finally {
-        this.loading = false;
+        this.notify();
       }
     }
-    onClose() {
-      this.phase = "hidden";
+    copySelection() {
+      const text = this.state.selection.translatedText;
+      if (!text) {
+        return;
+      }
+      try {
+        _GM_setClipboard(text, "text");
+      } catch {
+        void navigator.clipboard?.writeText(text).catch(() => {
+        });
+      }
+      this.showToast(t("toast_copied"));
     }
-    onBtnMouseDown(e2) {
-      e2.stopPropagation();
+    closeSelection() {
+      this.state.selection.phase = "hidden";
+      this.notify();
     }
-    onBtnMouseUp(e2) {
-      e2.stopPropagation();
-    }
-    onPopupMouseDown(e2) {
-      e2.stopPropagation();
-    }
-    connectedCallback() {
-      super.connectedCallback();
-      document.addEventListener("mousedown", this.onMouseDown);
-      document.addEventListener("mouseup", this.onMouseUp);
-      document.addEventListener("keydown", this.onKeyDown);
-      window.addEventListener("scroll", this.onScroll, true);
-      window.addEventListener("resize", this.onScroll);
-    }
-    disconnectedCallback() {
-      super.disconnectedCallback();
-      document.removeEventListener("mousedown", this.onMouseDown);
-      document.removeEventListener("mouseup", this.onMouseUp);
-      document.removeEventListener("keydown", this.onKeyDown);
-      window.removeEventListener("scroll", this.onScroll, true);
-      window.removeEventListener("resize", this.onScroll);
-    }
-    render() {
-      return x`
-      <div>
-        ${this.phase === "button" ? x`
-          <button
-            class="fixed z-[2147483647] w-10 h-10 bg-white rounded-full border-none cursor-pointer flex items-center justify-center p-0 outline-none shadow-[0_8px_16px_rgba(0,0,0,.25)] hover:shadow-[0_12px_24px_rgba(0,0,0,.35)] active:shadow-[0_4px_8px_rgba(0,0,0,.2)] hover:[--sel-btn-y:calc(-50%_-_2px)] active:[--sel-btn-y:calc(-50%_+_1px)] transition-all duration-100 ease-out"
-            style="left: ${this.posX}px; top: ${this.posY}px; --sel-btn-y: -50%; transform: translate(-50%, var(--sel-btn-y))"
-            @mousedown=${this.onBtnMouseDown}
-            @mouseup=${this.onBtnMouseUp}
-            @click=${this.onTranslate}
-          >
-            <div class="w-[28px] h-[28px] rounded-full bg-[#00c4b6] text-white flex items-center justify-center hover:bg-[#00a89a] transition-colors duration-100">${languageIcon}</div>
-          </button>
-        ` : E}
 
-        ${this.phase === "popup" ? x`
-          <div
-            class="fixed gap-8px z-[2147483647] w-[420px] max-h-[320px] bg-white rounded-[10px] shadow-[0_4px_24px_rgba(0,0,0,.2)] flex flex-col p-[14px_16px] text-[#333] text-[14px] leading-[1.5]"
-            style="left: ${this.posX}px; top: ${this.posY}px; transform: translate(-50%, 0)"
-            @mousedown=${this.onPopupMouseDown}
-          >
-            <div class="flex items-center justify-end flex-shrink-0">
-              <button class="w-[22px] h-[22px] border-none rounded-full bg-[#f0f0f0] text-[#888] cursor-pointer flex items-center justify-center p-0 hover:bg-[#e0e0e0] hover:text-[#555] transition-[background_0.15s]" @click=${this.onClose}>
-                ${closeIcon}
-              </button>
-            </div>
 
-            <div class="flex-1 overflow-y-auto min-h-0">
-              ${this.loading ? x`
-                <div class="flex items-center gap-2 py-2 text-[#888] text-[13px]">
-                  <span class="w-4 h-4 border-2 border-[#e0e0e0] border-t-[#00c4b6] rounded-full flex-shrink-0 animate-[ct-spin_0.6s_linear_infinite]"></span>
-                  <span>Translating...</span>
-                </div>
-              ` : this.error ? x`
-                <div class="flex items-center gap-2 py-2 text-[#e74c3c] text-[13px]">${this.error}</div>
-              ` : x`
-                <div class="break-words whitespace-pre-wrap text-[#222] text-[15px] font-medium">${this.translatedText}</div>
-                <div class="h-[1px] bg-[#eee] my-[6px]"></div>
-                <div class="break-words whitespace-pre-wrap text-[#888] text-[13px] mb-[6px]">${this.selectedText}</div>
-              `}
-            </div>
-          </div>
-        ` : E}
-      </div>
-    `;
+getLogs() {
+      return logger.getAll();
+    }
+  }
+  const SVG = {
+    translate: '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 3.6h7.2M5.1 1.75V3.6"/><path d="M7.1 3.6c-.55 3-2.25 5.3-4.85 6.55"/><path d="M3.25 6.2c.85 1.35 2.1 2.4 3.55 3.05"/><path d="M8.3 14.25 11.4 6.6l3.1 7.65M9.3 12h4.2"/></svg>',
+    translateSm: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 3.6h7.2M5.1 1.75V3.6"/><path d="M7.1 3.6c-.55 3-2.25 5.3-4.85 6.55"/><path d="M3.25 6.2c.85 1.35 2.1 2.4 3.55 3.05"/><path d="M8.3 14.25 11.4 6.6l3.1 7.65M9.3 12h4.2"/></svg>',
+    loader: '<svg class="ct-icon-spin" width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="5.5" stroke-opacity="0.22"/><path d="M8 2.5A5.5 5.5 0 0 1 13.5 8"/></svg>',
+    setting: '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.22 1.85L8.78 1.85L9.09 3.48L10.43 4.04L11.80 3.10L12.90 4.20L11.96 5.57L12.52 6.91L14.15 7.22L14.15 8.78L12.52 9.09L11.96 10.43L12.90 11.80L11.80 12.90L10.43 11.96L9.09 12.52L8.78 14.15L7.22 14.15L6.91 12.52L5.57 11.96L4.20 12.90L3.10 11.80L4.04 10.43L3.48 9.09L1.85 8.78L1.85 7.22L3.48 6.91L4.04 5.57L3.10 4.20L4.20 3.10L5.57 4.04L6.91 3.48Z"/><circle cx="8" cy="8" r="2.1"/></svg>',
+    copy: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/></svg>',
+    close: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+    closeMd: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+    database: '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v4c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8v4c0 1.1 2.2 2 5 2s5-.9 5-2V8"/></svg>',
+    logs: '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M3 8h10M3 11.5h6"/></svg>',
+    download: '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.25v7.25"/><path d="M4.75 6.5 8 9.75l3.25-3.25"/><path d="M2.75 12.75h10.5"/></svg>',
+    tabDownloads: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.25v7.25"/><path d="M4.75 6.5 8 9.75l3.25-3.25"/><path d="M2.75 12.75h10.5"/></svg>',
+    tabGeneral: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.22 1.85L8.78 1.85L9.09 3.48L10.43 4.04L11.80 3.10L12.90 4.20L11.96 5.57L12.52 6.91L14.15 7.22L14.15 8.78L12.52 9.09L11.96 10.43L12.90 11.80L11.80 12.90L10.43 11.96L9.09 12.52L8.78 14.15L7.22 14.15L6.91 12.52L5.57 11.96L4.20 12.90L3.10 11.80L4.04 10.43L3.48 9.09L1.85 8.78L1.85 7.22L3.48 6.91L4.04 5.57L3.10 4.20L4.20 3.10L5.57 4.04L6.91 3.48Z"/><circle cx="8" cy="8" r="2.1"/></svg>',
+    tabTranslate: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h7M6 2.5V4M8 4c-.4 2.4-1.8 4.4-4 5.5M4.8 6.5c.8 1.2 2 2.2 3.4 2.8"/><path d="M9.5 13.5 11.8 8l2.2 5.5M10.2 11.8h3.1"/></svg>',
+    tabCache: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v4c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8v4c0 1.1 2.2 2 5 2s5-.9 5-2V8"/></svg>',
+    tabLogs: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M3 8h10M3 11.5h6"/></svg>',
+    moon: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 9.8A5.5 5.5 0 0 1 6.2 2.5 5.5 5.5 0 1 0 13.5 9.8Z"/></svg>',
+    chevron: '<svg class="ct-select-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>',
+    chevronSm: '<svg class="ct-select-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>',
+    eye: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="1.8"/></svg>',
+    search: '<svg class="ct-input-prefix" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>',
+    refresh: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8"/></svg>',
+    edit: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 2.7a1.5 1.5 0 0 1 2.1 2.1L5.8 12.4 3 13l.6-2.8 7.7-7.5Z"/></svg>',
+    trash: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6 4.5V3h4v1.5M5 4.5l.6 8.5h4.8l.6-8.5"/></svg>',
+    alert: '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><path d="M8 5v3.5M8 11h.01"/></svg>'
+  };
+  function icon(name) {
+    return svgFromString(SVG[name]);
+  }
+  const styles = ':host{all:initial;display:contents}:host,:host([data-theme="light"]){--ct-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;--ct-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;--ct-text-xs: 12px;--ct-leading-xs: 16px;--ct-text-sm: 13px;--ct-leading-sm: 20px;--ct-text-base: 16px;--ct-leading-base: 24px;--ct-text-lg: 20px;--ct-leading-lg: 28px;--ct-font-regular: 400;--ct-font-medium: 500;--ct-font-semibold: 600;--ct-space-1: 4px;--ct-space-2: 8px;--ct-space-3: 12px;--ct-space-4: 16px;--ct-space-5: 20px;--ct-space-6: 24px;--ct-space-8: 32px;--ct-radius-control: 8px;--ct-radius-panel: 12px;--ct-radius-full: 9999px;--ct-duration-fast: .12s;--ct-duration-normal: .18s;--ct-ease-standard: cubic-bezier(.2, 0, 0, 1);--ct-ease-snap: cubic-bezier(.22, 1.08, .36, 1);--ct-bg-surface: #ffffff;--ct-bg-subtle: #f6f7f8;--ct-bg-muted: #eceef1;--ct-bg-active: #e2e5e9;--ct-bg-backdrop: rgba(15, 23, 32, .36);--ct-border-subtle: #e6e8ec;--ct-border-default: #cfd4dc;--ct-border-strong: #9aa2ad;--ct-text-primary: #181a1c;--ct-text-secondary: #4b525a;--ct-text-tertiary: #676f78;--ct-text-disabled: #9ba3ad;--ct-accent-brand: #00c4b6;--ct-accent-solid: #00857b;--ct-accent-solid-hover: #007269;--ct-accent-solid-active: #006159;--ct-accent-text: #007a71;--ct-accent-tint: rgba(0, 196, 182, .12);--ct-on-accent: #ffffff;--ct-focus-ring: rgba(0, 196, 182, .35);--ct-success-text: #157347;--ct-success-bg: #eaf6ef;--ct-warning-text: #9a5b00;--ct-warning-bg: #fef5e6;--ct-error-text: #c22727;--ct-error-bg: #fdf0f0;--ct-info-text: #1a5fb4;--ct-info-bg: #eef4fc;--ct-shadow-sm: 0 2px 8px rgba(15, 23, 32, .1), 0 1px 2px rgba(15, 23, 32, .06);--ct-shadow-md: 0 12px 32px rgba(15, 23, 32, .14), 0 2px 6px rgba(15, 23, 32, .08);--ct-glass-bg: rgba(255, 255, 255, .74);--ct-glass-shadow: 0 1px 0 var(--ct-border-subtle), 0 8px 20px rgba(15, 23, 32, .06);--host-bg: #fafbfc;--host-card: #ffffff;--host-text: #1f2328;--host-muted: #59636e;--host-border: #d8dee4}@media (prefers-color-scheme: dark){:host([data-theme="auto"]),:host(:not([data-theme])){--ct-bg-surface: #1a1c1e;--ct-bg-subtle: #222528;--ct-bg-muted: #2c3035;--ct-bg-active: #353a40;--ct-bg-backdrop: rgba(0, 0, 0, .6);--ct-border-subtle: #2c3036;--ct-border-default: #3d424a;--ct-border-strong: #5c636e;--ct-text-primary: #f0f2f4;--ct-text-secondary: #adb5bd;--ct-text-tertiary: #818992;--ct-text-disabled: #555c64;--ct-accent-brand: #00c4b6;--ct-accent-solid: #00c4b6;--ct-accent-solid-hover: #14d3c5;--ct-accent-solid-active: #00b0a3;--ct-accent-text: #2dd4c6;--ct-accent-tint: rgba(0, 196, 182, .16);--ct-on-accent: #092220;--ct-focus-ring: rgba(45, 212, 198, .4);--ct-success-text: #4ade80;--ct-success-bg: rgba(74, 222, 128, .14);--ct-warning-text: #fbbf24;--ct-warning-bg: rgba(251, 191, 36, .14);--ct-error-text: #f87171;--ct-error-bg: rgba(248, 113, 113, .14);--ct-info-text: #60a5fa;--ct-info-bg: rgba(96, 165, 250, .14);--ct-shadow-sm: 0 2px 10px rgba(0, 0, 0, .4), 0 0 0 1px var(--ct-border-subtle);--ct-shadow-md: 0 16px 40px rgba(0, 0, 0, .56), 0 0 0 1px var(--ct-border-default);--ct-glass-bg: rgba(26, 28, 30, .74);--ct-glass-shadow: 0 1px 0 var(--ct-border-subtle), 0 8px 20px rgba(0, 0, 0, .28);--host-bg: #111315;--host-card: #16181b;--host-text: #e6edf3;--host-muted: #8b949e;--host-border: #262b31}}:host([data-theme="dark"]){--ct-bg-surface: #1a1c1e;--ct-bg-subtle: #222528;--ct-bg-muted: #2c3035;--ct-bg-active: #353a40;--ct-bg-backdrop: rgba(0, 0, 0, .6);--ct-border-subtle: #2c3036;--ct-border-default: #3d424a;--ct-border-strong: #5c636e;--ct-text-primary: #f0f2f4;--ct-text-secondary: #adb5bd;--ct-text-tertiary: #818992;--ct-text-disabled: #555c64;--ct-accent-brand: #00c4b6;--ct-accent-solid: #00c4b6;--ct-accent-solid-hover: #14d3c5;--ct-accent-solid-active: #00b0a3;--ct-accent-text: #2dd4c6;--ct-accent-tint: rgba(0, 196, 182, .16);--ct-on-accent: #092220;--ct-focus-ring: rgba(45, 212, 198, .4);--ct-success-text: #4ade80;--ct-success-bg: rgba(74, 222, 128, .14);--ct-warning-text: #fbbf24;--ct-warning-bg: rgba(251, 191, 36, .14);--ct-error-text: #f87171;--ct-error-bg: rgba(248, 113, 113, .14);--ct-info-text: #60a5fa;--ct-info-bg: rgba(96, 165, 250, .14);--ct-shadow-sm: 0 2px 10px rgba(0, 0, 0, .4), 0 0 0 1px var(--ct-border-subtle);--ct-shadow-md: 0 16px 40px rgba(0, 0, 0, .56), 0 0 0 1px var(--ct-border-default);--ct-glass-bg: rgba(26, 28, 30, .74);--ct-glass-shadow: 0 1px 0 var(--ct-border-subtle), 0 8px 20px rgba(0, 0, 0, .28);--host-bg: #111315;--host-card: #16181b;--host-text: #e6edf3;--host-muted: #8b949e;--host-border: #262b31}@media (prefers-reduced-motion: reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}*,*:before,*:after{box-sizing:border-box}.ct-root{font-family:var(--ct-font-sans);font-size:var(--ct-text-sm);line-height:var(--ct-leading-sm);color:var(--ct-text-primary);-webkit-font-smoothing:antialiased}.ct-root button,.ct-root input,.ct-root select,.ct-root textarea{font-family:inherit}.ct-focus:focus-visible,.ct-btn:focus-visible,.ct-tab:focus-visible,.ct-switch:focus-visible,.ct-seg-btn:focus-visible{outline:2px solid var(--ct-accent-brand);outline-offset:2px}.ct-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--ct-radius-control);font-size:var(--ct-text-sm);font-weight:var(--ct-font-medium);line-height:1;border:1px solid transparent;cursor:pointer;-webkit-user-select:none;user-select:none;white-space:nowrap;transition:background var(--ct-duration-fast) var(--ct-ease-standard),border-color var(--ct-duration-fast) var(--ct-ease-standard),color var(--ct-duration-fast) var(--ct-ease-standard),transform var(--ct-duration-fast) var(--ct-ease-standard)}.ct-btn:active:not(:disabled){transform:scale(.98)}.ct-btn:disabled{opacity:.45;pointer-events:none}.ct-btn-sm{height:28px;padding:0 10px;font-size:var(--ct-text-xs)}.ct-btn-icon{width:28px;height:28px;padding:0}.ct-btn-icon-md{width:32px;height:32px;padding:0}.ct-btn-primary{background:var(--ct-accent-solid);color:var(--ct-on-accent)}.ct-btn-primary:hover:not(:disabled){background:var(--ct-accent-solid-hover)}.ct-btn-primary:active:not(:disabled){background:var(--ct-accent-solid-active)}.ct-btn-secondary{background:var(--ct-bg-surface);border-color:var(--ct-border-default);color:var(--ct-text-primary)}.ct-btn-secondary:hover:not(:disabled){background:var(--ct-bg-subtle);border-color:var(--ct-border-strong)}.ct-btn-secondary:active:not(:disabled){background:var(--ct-bg-muted)}.ct-btn-ghost{background:transparent;color:var(--ct-text-secondary)}.ct-btn-ghost:hover:not(:disabled){background:var(--ct-bg-muted);color:var(--ct-text-primary)}.ct-btn-ghost:active:not(:disabled){background:var(--ct-bg-active)}.ct-btn-danger{background:transparent;color:var(--ct-text-secondary)}.ct-btn-danger:hover:not(:disabled){background:var(--ct-error-bg);color:var(--ct-error-text)}.ct-input,.ct-select,.ct-textarea{width:100%;background:var(--ct-bg-surface);color:var(--ct-text-primary);border:1px solid var(--ct-border-default);border-radius:var(--ct-radius-control);font-size:var(--ct-text-sm);line-height:var(--ct-leading-sm);transition:border-color var(--ct-duration-fast) var(--ct-ease-standard),box-shadow var(--ct-duration-fast) var(--ct-ease-standard)}.ct-input,.ct-select{height:32px;padding:0 10px}.ct-select{appearance:none;padding-right:30px;cursor:pointer}.ct-select-wrap{position:relative;display:flex;align-items:center}.ct-select-chevron{position:absolute;right:9px;pointer-events:none;color:var(--ct-text-tertiary)}.ct-textarea{min-height:84px;padding:8px 10px;resize:vertical}.ct-input::placeholder,.ct-textarea::placeholder{color:var(--ct-text-tertiary)}.ct-input:hover:not(:disabled):not(:read-only),.ct-select:hover:not(:disabled),.ct-textarea:hover:not(:disabled):not(:read-only){border-color:var(--ct-border-strong)}.ct-input:focus,.ct-select:focus,.ct-textarea:focus{outline:none;border-color:var(--ct-accent-brand);box-shadow:0 0 0 3px var(--ct-focus-ring)}.ct-input:read-only,.ct-textarea:read-only{background:var(--ct-bg-subtle);color:var(--ct-text-secondary);cursor:default}.ct-switch{position:relative;width:36px;height:20px;border-radius:var(--ct-radius-full);border:none;padding:0;background:var(--ct-border-strong);cursor:pointer;flex-shrink:0;transition:background var(--ct-duration-fast) var(--ct-ease-standard)}.ct-switch[aria-checked=true]{background:var(--ct-accent-brand)}.ct-switch-thumb{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:var(--ct-radius-full);background:#fff;box-shadow:0 1px 2px #0003;transition:transform var(--ct-duration-fast) var(--ct-ease-standard)}.ct-switch[aria-checked=true] .ct-switch-thumb{transform:translate(16px)}.ct-seg{display:inline-flex;padding:3px;border-radius:var(--ct-radius-control);background:var(--ct-bg-subtle);border:1px solid var(--ct-border-subtle);gap:2px}.ct-seg-btn{height:26px;padding:0 10px;border:none;border-radius:6px;background:transparent;color:var(--ct-text-secondary);font-size:var(--ct-text-xs);font-weight:var(--ct-font-medium);cursor:pointer;transition:background var(--ct-duration-fast) var(--ct-ease-standard),color var(--ct-duration-fast) var(--ct-ease-standard),box-shadow var(--ct-duration-fast) var(--ct-ease-standard)}.ct-seg-btn:hover:not([aria-checked=true]){color:var(--ct-text-primary)}.ct-seg-btn[aria-checked=true]{background:var(--ct-bg-surface);color:var(--ct-text-primary);box-shadow:0 1px 2px #00000014}.ct-fab{--fab-size: 40px;--fab-expanded: 79px;--fab-radius: 20px;--fab-gap: 4px;--fab-main-size: 30px;--fab-sub-size: 28px;position:relative;display:inline-flex;flex-direction:column;align-items:center;box-sizing:border-box;width:var(--fab-size);height:var(--fab-size);padding:5px;border-radius:var(--fab-radius);background:var(--ct-bg-surface);border:none;box-shadow:var(--ct-shadow-sm);color:var(--ct-accent-text);overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;transform:translateZ(0) scale(1);transition:height var(--ct-duration-normal) var(--ct-ease-standard),background var(--ct-duration-fast) var(--ct-ease-standard),border-radius var(--ct-duration-fast) var(--ct-ease-standard),box-shadow var(--ct-duration-normal) var(--ct-ease-standard),transform var(--ct-duration-normal) var(--ct-ease-standard),opacity var(--ct-duration-fast) var(--ct-ease-standard)}.ct-fab[data-vdir=up]{flex-direction:column-reverse}.ct-fab[data-side=right]{transform-origin:right center}.ct-fab[data-side=left]{transform-origin:left center}.ct-fab-main,.ct-fab-settings{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;border:none;border-radius:9999px;background:transparent;cursor:pointer;outline:none;transition:background var(--ct-duration-fast) var(--ct-ease-standard),color var(--ct-duration-fast) var(--ct-ease-standard),opacity var(--ct-duration-fast) var(--ct-ease-standard),transform var(--ct-duration-normal) var(--ct-ease-standard)}.ct-fab-main{width:var(--fab-main-size);height:var(--fab-main-size);background:var(--ct-accent-brand);color:#fff}.ct-fab-main svg,.ct-fab-main span{display:inline-flex;align-items:center;justify-content:center}.ct-fab-main:hover{background:#00b0a3}.ct-fab-main:active{transform:scale(.94)}.ct-fab-settings{width:var(--fab-sub-size);height:var(--fab-sub-size);color:var(--ct-text-secondary);opacity:0;pointer-events:none;margin-top:var(--fab-gap);transform:translateY(-6px) scale(.92)}.ct-fab[data-vdir=up] .ct-fab-settings{margin-top:0;margin-bottom:var(--fab-gap);transform:translateY(6px) scale(.92)}.ct-fab-settings:hover{background:var(--ct-bg-muted);color:var(--ct-text-primary)}.ct-fab-settings:active{transform:translateY(0) scale(.92);background:var(--ct-bg-active)}.ct-fab-divider{width:16px;height:1px;background:var(--ct-border-subtle);flex-shrink:0;margin-top:4px;opacity:0;transition:opacity var(--ct-duration-fast) var(--ct-ease-standard)}.ct-fab[data-vdir=up] .ct-fab-divider{margin-top:0;margin-bottom:4px}.ct-fab:not([data-dragging=true]):not([data-hover-suppressed=true]):hover,.ct-fab:not([data-dragging=true]):has(:focus-visible),.ct-fab[data-expanded=true]{height:var(--fab-expanded);box-shadow:var(--ct-shadow-md)}.ct-fab:not([data-dragging=true]):not([data-hover-suppressed=true]):hover .ct-fab-settings,.ct-fab:not([data-dragging=true]):has(:focus-visible) .ct-fab-settings,.ct-fab[data-expanded=true] .ct-fab-settings{opacity:1;pointer-events:auto;transform:translateY(0) scale(1)}.ct-fab:not([data-dragging=true]):not([data-hover-suppressed=true]):hover .ct-fab-divider,.ct-fab:not([data-dragging=true]):has(:focus-visible) .ct-fab-divider,.ct-fab[data-expanded=true] .ct-fab-divider{opacity:1}.ct-fab[data-dragging=true]{height:var(--fab-size)!important;border-radius:var(--fab-radius)!important;cursor:grabbing;transform:translateZ(0) scale(1.06);box-shadow:var(--ct-shadow-md);opacity:.94;transition:height var(--ct-duration-fast) var(--ct-ease-standard),box-shadow var(--ct-duration-fast) var(--ct-ease-standard),border-radius var(--ct-duration-fast) var(--ct-ease-standard),transform var(--ct-duration-fast) var(--ct-ease-standard),opacity var(--ct-duration-fast) var(--ct-ease-standard)}.ct-fab[data-dragging=true] .ct-fab-settings,.ct-fab[data-dragging=true] .ct-fab-divider{opacity:0!important;pointer-events:none!important}.ct-fab[data-snapping=true]{transition:left .26s var(--ct-ease-snap),top .22s var(--ct-ease-standard),transform .22s var(--ct-ease-snap),box-shadow .22s var(--ct-ease-standard),height var(--ct-duration-normal) var(--ct-ease-standard),border-radius var(--ct-duration-fast) var(--ct-ease-standard)}.ct-fab[data-state=translating] .ct-fab-main{background:var(--ct-accent-brand);color:#fff}.ct-fab[data-state=translated] .ct-fab-main{background:#009e92;color:#fff}.ct-fab[data-state=disabled]{background:var(--ct-bg-subtle);box-shadow:none;opacity:.78}.ct-fab[data-state=disabled] .ct-fab-main{background:var(--ct-bg-muted);color:var(--ct-text-disabled);cursor:not-allowed}.ct-fab[data-state=disabled] .ct-fab-main:hover{background:var(--ct-bg-muted)}.ct-fab[data-state=disabled] .ct-fab-main:active{transform:none}.ct-fab-main:focus-visible,.ct-fab-settings:focus-visible{outline:2px solid var(--ct-accent-brand);outline-offset:2px;box-shadow:0 0 0 4px var(--ct-focus-ring)}.ct-fab[data-state=translating] .ct-fab-main:focus-visible,.ct-fab[data-state=translating] .ct-fab-settings:focus-visible{outline-color:var(--ct-on-accent);box-shadow:none}.ct-fab-live{position:fixed;z-index:200;right:0;top:52%}.ct-fab-live[data-side=right]{border-radius:var(--fab-radius) 0 0 var(--fab-radius)}.ct-fab-live[data-side=left]{right:auto;left:0;border-radius:0 var(--fab-radius) var(--fab-radius) 0}.ct-icon-spin{animation:ctSpin .85s linear infinite}@media (prefers-reduced-motion: reduce){.ct-fab,.ct-fab *,.ct-fab:before,.ct-fab:after{transition-duration:.01ms!important;animation-duration:.01ms!important}.ct-fab .ct-icon-spin{animation:none!important;opacity:.85}}.ct-sel-btn{position:fixed;z-index:210;width:40px;height:40px;padding:5px;box-sizing:border-box;border:none;border-radius:9999px;appearance:none;-webkit-appearance:none;background:var(--ct-bg-surface);color:#fff;box-shadow:var(--ct-shadow-sm);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;outline:none;animation:ctPopIn var(--ct-duration-fast) var(--ct-ease-standard)}.ct-sel-btn-core{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9999px;background:var(--ct-accent-brand);color:#fff;transition:background var(--ct-duration-fast) var(--ct-ease-standard),color var(--ct-duration-fast) var(--ct-ease-standard),opacity var(--ct-duration-fast) var(--ct-ease-standard),transform var(--ct-duration-normal) var(--ct-ease-standard)}.ct-sel-btn svg{display:inline-flex;align-items:center;justify-content:center}.ct-sel-btn:hover .ct-sel-btn-core{background:#00b0a3}.ct-sel-btn:active .ct-sel-btn-core{transform:scale(.94)}.ct-sel-btn:focus-visible{outline:none}.ct-sel-btn:focus-visible .ct-sel-btn-core{outline:2px solid var(--ct-accent-brand);outline-offset:2px;box-shadow:0 0 0 4px var(--ct-focus-ring)}@media (prefers-reduced-motion: reduce){.ct-sel-btn{animation-duration:.01ms!important}.ct-sel-btn-core{transition-duration:.01ms!important}}.ct-popover{position:fixed;z-index:220;width:340px;max-width:calc(100vw - 24px);max-height:320px;overflow-y:auto;padding:12px 14px;border-radius:var(--ct-radius-panel);background:var(--ct-bg-surface);border:1px solid var(--ct-border-subtle);box-shadow:var(--ct-shadow-md);animation:ctPopIn var(--ct-duration-normal) var(--ct-ease-standard)}@media (prefers-color-scheme: dark){:host([data-theme="auto"]) .ct-popover,:host(:not([data-theme])) .ct-popover{background:var(--ct-bg-subtle)}}:host([data-theme="dark"]) .ct-popover{background:var(--ct-bg-subtle)}.ct-popover-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.ct-popover-lang{font-size:var(--ct-text-xs);font-weight:var(--ct-font-medium);color:var(--ct-text-tertiary)}.ct-popover-body{font-size:var(--ct-text-sm);line-height:var(--ct-leading-sm);color:var(--ct-text-primary)}.ct-popover-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid var(--ct-border-subtle);font-size:var(--ct-text-xs);color:var(--ct-text-tertiary)}.ct-skeleton{height:14px;border-radius:4px;background:var(--ct-bg-muted);animation:ctPulse 1.2s ease-in-out infinite}.ct-notice-error{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:var(--ct-radius-control);background:var(--ct-error-bg);color:var(--ct-error-text);font-size:var(--ct-text-xs)}.ct-backdrop{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--ct-bg-backdrop);animation:ctFadeIn var(--ct-duration-normal) var(--ct-ease-standard)}.ct-backdrop-high{z-index:350}.ct-dialog{width:800px;max-width:96vw;height:600px;max-height:88vh;display:flex;border-radius:var(--ct-radius-panel);background:var(--ct-bg-surface);box-shadow:var(--ct-shadow-md);overflow:hidden;animation:ctScaleIn var(--ct-duration-normal) var(--ct-ease-standard)}.ct-dialog-sm{width:440px;max-width:94vw;height:auto;flex-direction:column;padding:20px}.ct-sidebar{width:168px;flex-shrink:0;display:flex;flex-direction:column;background:var(--ct-bg-subtle);border-right:1px solid var(--ct-border-subtle);padding:16px 10px 12px}.ct-brand{padding:0 10px 16px;font-size:var(--ct-text-sm);font-weight:var(--ct-font-semibold);color:var(--ct-text-primary);letter-spacing:-.01em;white-space:nowrap}.ct-tablist{display:flex;flex-direction:column;gap:4px;flex:1}.ct-tab{position:relative;display:flex;align-items:center;gap:8px;width:100%;height:36px;padding:0 10px;border:none;border-radius:var(--ct-radius-control);background:transparent;color:var(--ct-text-secondary);font-size:var(--ct-text-sm);font-weight:var(--ct-font-medium);text-align:left;cursor:pointer;transition:background var(--ct-duration-fast) var(--ct-ease-standard),color var(--ct-duration-fast) var(--ct-ease-standard)}.ct-tab:hover:not([aria-selected=true]){background:var(--ct-bg-muted);color:var(--ct-text-primary)}.ct-tab[aria-selected=true]{background:var(--ct-accent-tint);color:var(--ct-accent-text)}.ct-tab[aria-selected=true]:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--ct-accent-brand)}.ct-sidebar-foot{display:flex;align-items:center;justify-content:space-between;padding:8px 6px 0;border-top:1px solid var(--ct-border-subtle);font-size:var(--ct-text-xs);color:var(--ct-text-tertiary)}.ct-main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--ct-bg-surface);overflow-y:auto;overscroll-behavior:contain;position:relative}.ct-main-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:18px 24px 12px;flex-shrink:0;background:var(--ct-bg-surface);transition:background-color var(--ct-duration-normal) var(--ct-ease-standard),box-shadow var(--ct-duration-normal) var(--ct-ease-standard)}.ct-main-head.is-scrolled{background:var(--ct-glass-bg);-webkit-backdrop-filter:blur(12px) saturate(1.3);backdrop-filter:blur(12px) saturate(1.3);box-shadow:var(--ct-glass-shadow)}@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){.ct-main-head.is-scrolled{background:var(--ct-bg-surface)}}.ct-main-title{margin:0;font-size:var(--ct-text-lg);line-height:var(--ct-leading-lg);font-weight:var(--ct-font-semibold);color:var(--ct-text-primary)}.ct-main-body{flex:1 0 auto;padding:4px 24px 24px}.ct-section-head{margin-bottom:12px}.ct-section-title{margin:0;font-size:14px;font-weight:var(--ct-font-semibold);color:var(--ct-text-primary)}.ct-section-desc{margin:2px 0 0;font-size:var(--ct-text-xs);color:var(--ct-text-tertiary)}.ct-divider{height:1px;background:var(--ct-border-subtle);margin:20px 0}.ct-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}.ct-field-label{display:block;font-size:var(--ct-text-xs);font-weight:var(--ct-font-medium);color:var(--ct-text-secondary);margin-bottom:6px}.ct-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:36px;margin-bottom:12px}.ct-row-info{min-width:0}.ct-row-title{font-size:var(--ct-text-sm);font-weight:var(--ct-font-medium);color:var(--ct-text-primary)}.ct-row-sub{font-size:var(--ct-text-xs);color:var(--ct-text-tertiary)}.ct-provider-card{margin-top:12px;padding:14px;border-radius:var(--ct-radius-control);background:var(--ct-bg-subtle);border:1px solid var(--ct-border-subtle)}.ct-input-icon-wrap{position:relative;display:flex;align-items:center;flex:1}.ct-input-prefix{position:absolute;left:10px;color:var(--ct-text-tertiary);pointer-events:none}.ct-input-with-prefix{padding-left:32px}.ct-input-suffix-btn{position:absolute;right:4px}.ct-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}.ct-panel-cache>.ct-toolbar,.ct-panel-logs>.ct-toolbar{position:sticky;top:var(--ct-head-height, 62px);z-index:1;background:var(--ct-bg-surface);padding-top:8px;padding-bottom:12px;margin-top:-4px;margin-bottom:0}.ct-main.is-scrolled .ct-panel-cache>.ct-toolbar,.ct-main.is-scrolled .ct-panel-logs>.ct-toolbar{box-shadow:0 1px 0 var(--ct-border-subtle)}.ct-count-pill{padding:0 8px;height:24px;display:inline-flex;align-items:center;border-radius:var(--ct-radius-control);background:var(--ct-bg-subtle);color:var(--ct-text-secondary);font-size:var(--ct-text-xs);font-weight:var(--ct-font-medium)}.ct-list-box{border:1px solid var(--ct-border-subtle);border-radius:var(--ct-radius-control);overflow:hidden}.ct-cache-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--ct-border-subtle);transition:background var(--ct-duration-fast) var(--ct-ease-standard)}.ct-cache-item:last-child{border-bottom:none}.ct-cache-item:hover,.ct-cache-item:focus-within{background:var(--ct-bg-subtle)}.ct-cache-main{flex:1;min-width:0}.ct-cache-top{display:flex;align-items:center;gap:8px;margin-bottom:2px}.ct-cache-src{font-size:var(--ct-text-sm);font-weight:var(--ct-font-medium);color:var(--ct-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-lang-badge{flex-shrink:0;padding:1px 6px;border-radius:6px;background:var(--ct-accent-tint);color:var(--ct-accent-text);font-size:11px;font-weight:var(--ct-font-medium)}.ct-freq-badge{flex-shrink:0;font-size:var(--ct-text-xs);color:var(--ct-text-tertiary)}.ct-cache-dst{font-size:var(--ct-text-xs);color:var(--ct-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-cache-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}.ct-cache-actions .ct-btn{color:var(--ct-text-tertiary)}.ct-cache-item:hover .ct-cache-actions .ct-btn,.ct-cache-item:focus-within .ct-cache-actions .ct-btn{color:var(--ct-text-secondary)}.ct-log-item{display:flex;align-items:baseline;gap:10px;padding:8px 12px;border-bottom:1px solid var(--ct-border-subtle);font-family:var(--ct-font-mono);font-size:var(--ct-text-xs);line-height:18px}.ct-log-item:last-child{border-bottom:none}.ct-log-time{color:var(--ct-text-tertiary);flex-shrink:0}.ct-log-level{width:46px;text-align:center;padding:1px 4px;border-radius:5px;font-weight:var(--ct-font-semibold);font-size:11px;flex-shrink:0}.ct-lvl-info{background:var(--ct-info-bg);color:var(--ct-info-text)}.ct-lvl-warn{background:var(--ct-warning-bg);color:var(--ct-warning-text)}.ct-lvl-error{background:var(--ct-error-bg);color:var(--ct-error-text)}.ct-log-msg{color:var(--ct-text-primary);word-break:break-word}.ct-empty{padding:40px 20px;text-align:center;color:var(--ct-text-tertiary)}.ct-empty-icon{display:inline-flex;margin-bottom:8px;color:var(--ct-text-tertiary)}.ct-empty-title{font-size:var(--ct-text-sm);font-weight:var(--ct-font-medium);color:var(--ct-text-primary);margin-bottom:4px}.ct-empty-sub{font-size:var(--ct-text-xs);margin-bottom:12px}.ct-toast-layer{position:fixed;right:0;bottom:24px;left:0;z-index:400;display:flex;justify-content:center;padding:0 16px;pointer-events:none}.ct-toast{display:inline-flex;align-items:center;gap:10px;max-width:min(420px,calc(100vw - 32px));padding:10px 16px 10px 12px;border-radius:12px;background:var(--ct-bg-surface);color:var(--ct-text-primary);border:1px solid var(--ct-border-subtle);box-shadow:var(--ct-shadow-md);font-size:13px;font-weight:var(--ct-font-medium);line-height:20px;opacity:0;visibility:hidden;transform:translateY(10px) scale(.98);transition:opacity .16s var(--ct-ease-standard),transform .2s var(--ct-ease-snap),visibility 0s linear .2s;pointer-events:none}.ct-toast-layer[data-visible=true] .ct-toast{opacity:1;visibility:visible;transform:translateY(0) scale(1);transition:opacity .18s var(--ct-ease-standard),transform .22s var(--ct-ease-snap),visibility 0s linear 0s}.ct-toast-icon{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:24px;height:24px;border-radius:9999px;background:var(--ct-accent-brand);color:#fff;transform:scale(.86);transition:transform .22s var(--ct-ease-snap)}.ct-toast-layer[data-visible=true] .ct-toast-icon{transform:scale(1)}.ct-toast-icon svg{display:block;width:14px;height:14px}.ct-toast-text{min-width:0;overflow-wrap:anywhere}@media (prefers-reduced-motion: reduce){.ct-toast,.ct-toast-layer[data-visible=true] .ct-toast{transform:none;transition:opacity .12s linear,visibility 0s linear .12s}.ct-toast-layer[data-visible=true] .ct-toast{transition:opacity .12s linear,visibility 0s linear 0s}.ct-toast-icon,.ct-toast-layer[data-visible=true] .ct-toast-icon{transform:none;transition:none}}.hidden{display:none!important}.ct-popover-body{white-space:pre-wrap;overflow-wrap:anywhere}@media (max-width: 640px){.ct-dialog:not(.ct-dialog-sm){flex-direction:column;height:88vh}.ct-sidebar{width:100%;flex-direction:row;align-items:center;justify-content:space-between;border-right:none;border-bottom:1px solid var(--ct-border-subtle);padding:8px 12px}.ct-brand,.ct-sidebar-foot{display:none}.ct-tablist{flex-direction:row}.ct-tab{width:auto;height:32px}.ct-tab[aria-selected=true]:before{display:none}.ct-grid-2{grid-template-columns:1fr}}@keyframes ctFadeIn{0%{opacity:0}to{opacity:1}}@keyframes ctScaleIn{0%{opacity:0;transform:scale(.98)}to{opacity:1;transform:scale(1)}}@keyframes ctPopIn{0%{opacity:0;transform:translateY(4px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes ctPulse{0%,to{opacity:.45}50%{opacity:.9}}@keyframes ctSpin{to{transform:rotate(360deg)}}.ct-spin{animation:ctSpin .9s linear infinite}@media (prefers-reduced-motion: reduce){.ct-spin,.ct-skeleton{animation:none!important}}.ct-fab[data-state=downloading] .ct-fab-main{position:relative;background:var(--ct-accent-tint);color:var(--ct-accent-text)}.ct-fab[data-state=downloading] .ct-fab-main:before{content:"";position:absolute;inset:-1px;border-radius:9999px;background:conic-gradient(var(--ct-accent-brand) calc(var(--download-progress, 0) * 1%),transparent 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));pointer-events:none}.ct-fab[data-state=downloading] .ct-fab-main>span{position:relative;z-index:1}.ct-fab[data-state=downloading] .ct-fab-main:hover{background:var(--ct-accent-tint)}.ct-icon-download{animation:ctDownloadBounce 1.1s ease-in-out infinite}@keyframes ctDownloadBounce{0%,to{transform:translateY(-1px)}50%{transform:translateY(2px)}}.ct-bilingual-settings{margin-bottom:12px}.ct-bilingual-settings .ct-row{margin-bottom:10px}.ct-bilingual-preview{margin-bottom:10px;padding:10px 12px;border:1px solid var(--ct-border-subtle);border-radius:var(--ct-radius-control);background:var(--ct-bg-subtle)}.ct-bilingual-preview-label{margin-bottom:6px;font-size:var(--ct-text-xs);color:var(--ct-text-tertiary)}.ct-bilingual-preview-original{font-size:var(--ct-text-sm);line-height:var(--ct-leading-sm);color:var(--ct-text-primary)}.ct-bilingual-preview-translation{margin-top:6px;padding-left:12px;border-left:2px solid var(--ct-accent-brand);font-size:14px;line-height:1.65;color:var(--ct-text-secondary)}.ct-bilingual-preview-translation[data-preview-style=plain]{margin-top:4px;padding-left:0;border-left:none;color:var(--ct-text-tertiary)}.ct-bilingual-preview-translation[data-preview-style=card]{margin-top:6px;padding:8px 10px;border-left:none;border-radius:6px;background:var(--ct-bg-muted);font-size:13px;line-height:1.6;color:var(--ct-text-secondary)}.ct-bilingual-preview-translation[data-preview-style=divider]{margin-top:6px;padding:6px 0 0;border-left:none;border-top:1px dashed var(--ct-border-default);color:var(--ct-text-secondary)}.ct-bilingual-custom{margin-bottom:12px}.ct-bilingual-custom .ct-textarea{min-height:84px;font-family:var(--ct-font-mono);font-size:var(--ct-text-xs);line-height:18px}.ct-bilingual-custom-hint{margin-top:4px;font-size:var(--ct-text-xs);color:var(--ct-text-tertiary)}.ct-download-bar{width:100%;height:8px;border-radius:var(--ct-radius-full);background:var(--ct-bg-muted);overflow:hidden}.ct-download-fill{height:100%;border-radius:var(--ct-radius-full);background:var(--ct-accent-solid);transition:width var(--ct-duration-normal) var(--ct-ease-standard)}.ct-download-item{display:flex;flex-direction:column;gap:6px}.ct-download-item-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--ct-text-xs);line-height:var(--ct-leading-xs)}.ct-download-item-title{font-weight:var(--ct-font-medium);color:var(--ct-text-primary)}.ct-download-item-meta{flex-shrink:0;color:var(--ct-text-tertiary)}.ct-downloads-card{margin-bottom:18px;padding:14px;border-radius:var(--ct-radius-control);background:var(--ct-bg-subtle);border:1px solid var(--ct-border-subtle)}.ct-downloads-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.ct-downloads-card-title{font-size:var(--ct-text-sm);line-height:var(--ct-leading-sm);font-weight:var(--ct-font-medium);color:var(--ct-text-primary)}.ct-downloads-status{font-size:var(--ct-text-xs);line-height:var(--ct-leading-xs);color:var(--ct-text-secondary);margin-bottom:10px}.ct-downloads-actions{display:flex;align-items:center;gap:8px;margin-top:10px}.ct-downloads-note{margin-bottom:8px;font-size:var(--ct-text-xs);line-height:var(--ct-leading-xs);color:var(--ct-text-tertiary)}.ct-section-head-spaced{margin-top:20px}.ct-downloads-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}.ct-downloads-toolbar .ct-input-icon-wrap{min-width:140px}.ct-downloads-toolbar .ct-seg{flex-shrink:0}.ct-pack-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--ct-border-subtle);transition:background var(--ct-duration-fast) var(--ct-ease-standard)}.ct-pack-row:last-child{border-bottom:none}.ct-pack-row:hover,.ct-pack-row:focus-within{background:var(--ct-bg-subtle)}.ct-pack-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.ct-pack-title-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.ct-pack-name{font-size:var(--ct-text-sm);line-height:var(--ct-leading-sm);font-weight:var(--ct-font-medium);color:var(--ct-text-primary)}.ct-pack-badge{flex-shrink:0}.ct-pack-status{font-size:var(--ct-text-xs);line-height:var(--ct-leading-xs);color:var(--ct-text-tertiary)}.ct-pack-status.is-ready{color:var(--ct-success-text)}.ct-pack-status.is-error{color:var(--ct-error-text)}.ct-pack-status.is-unsupported{color:var(--ct-text-tertiary)}.ct-pack-bar{margin-top:2px;max-width:260px;height:6px}.ct-pack-action{flex-shrink:0;min-width:64px;justify-content:center}.ct-pack-list .ct-empty{padding:24px 16px}@media (prefers-reduced-motion: reduce){.ct-icon-download{animation:none!important}}';
+  const LANGUAGE_NAME_OVERRIDES = {
+    en: {
+      "zh-CN": "Chinese (Simplified)",
+      "zh-TW": "Chinese (Traditional)",
+      "fil": "Filipino"
+    },
+    zh: {
+      "zh-CN": "简体中文",
+      "zh-TW": "繁体中文",
+      "fil": "菲律宾语"
     }
   };
-  ChromeTranslateSelection.styles = i$3`
-    :host {
-      all: initial;
-      display: block !important;
+  const displayNamesCache = new Map();
+  function getDisplayNames(locale) {
+    if (displayNamesCache.has(locale)) {
+      return displayNamesCache.get(locale) ?? null;
     }
-
-    @keyframes ct-spin {
-      to { transform: rotate(360deg); }
+    let instance = null;
+    if (typeof Intl !== "undefined" && "DisplayNames" in Intl) {
+      try {
+        instance = new Intl.DisplayNames([locale], { type: "language", fallback: "code" });
+      } catch {
+        instance = null;
+      }
     }
-
-    /* layer: preflights */
-*,::before,::after{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}::backdrop{--un-rotate:0;--un-rotate-x:0;--un-rotate-y:0;--un-rotate-z:0;--un-scale-x:1;--un-scale-y:1;--un-scale-z:1;--un-skew-x:0;--un-skew-y:0;--un-translate-x:0;--un-translate-y:0;--un-translate-z:0;--un-pan-x: ;--un-pan-y: ;--un-pinch-zoom: ;--un-scroll-snap-strictness:proximity;--un-ordinal: ;--un-slashed-zero: ;--un-numeric-figure: ;--un-numeric-spacing: ;--un-numeric-fraction: ;--un-border-spacing-x:0;--un-border-spacing-y:0;--un-ring-offset-shadow:0 0 rgb(0 0 0 / 0);--un-ring-shadow:0 0 rgb(0 0 0 / 0);--un-shadow-inset: ;--un-shadow:0 0 rgb(0 0 0 / 0);--un-ring-inset: ;--un-ring-offset-width:0px;--un-ring-offset-color:#fff;--un-ring-width:0px;--un-ring-color:rgb(147 197 253 / 0.5);--un-blur: ;--un-brightness: ;--un-contrast: ;--un-drop-shadow: ;--un-grayscale: ;--un-hue-rotate: ;--un-invert: ;--un-saturate: ;--un-sepia: ;--un-backdrop-blur: ;--un-backdrop-brightness: ;--un-backdrop-contrast: ;--un-backdrop-grayscale: ;--un-backdrop-hue-rotate: ;--un-backdrop-invert: ;--un-backdrop-opacity: ;--un-backdrop-saturate: ;--un-backdrop-sepia: ;}
-/* layer: default */
-.hover\\:\\[--sel-btn-y\\:calc\\(-50\\%_-_2px\\)\\]:hover{--sel-btn-y:calc(-50% - 2px);}
-.active\\:\\[--sel-btn-y\\:calc\\(-50\\%_\\+_1px\\)\\]:active{--sel-btn-y:calc(-50% + 1px);}
-.fixed{position:fixed;}
-.static{position:static;}
-.z-\\[2147483647\\]{z-index:2147483647;}
-.my-\\[6px\\]{margin-top:6px;margin-bottom:6px;}
-.mb-\\[6px\\]{margin-bottom:6px;}
-.block{display:block;}
-.hidden{display:none;}
-.h-\\[1px\\]{height:1px;}
-.h-\\[22px\\]{height:22px;}
-.h-\\[28px\\]{height:28px;}
-.h-10{height:2.5rem;}
-.h-4{height:1rem;}
-.max-h-\\[320px\\]{max-height:320px;}
-.min-h-0{min-height:0;}
-.w-\\[22px\\]{width:22px;}
-.w-\\[28px\\]{width:28px;}
-.w-\\[420px\\]{width:420px;}
-.w-10{width:2.5rem;}
-.w-4{width:1rem;}
-.flex{display:flex;}
-.flex-1{flex:1 1 0%;}
-.flex-shrink-0{flex-shrink:0;}
-.flex-col{flex-direction:column;}
-.transform{transform:translateX(var(--un-translate-x)) translateY(var(--un-translate-y)) translateZ(var(--un-translate-z)) rotate(var(--un-rotate)) rotateX(var(--un-rotate-x)) rotateY(var(--un-rotate-y)) rotateZ(var(--un-rotate-z)) skewX(var(--un-skew-x)) skewY(var(--un-skew-y)) scaleX(var(--un-scale-x)) scaleY(var(--un-scale-y)) scaleZ(var(--un-scale-z));}
-.animate-\\[ct-spin_0\\.6s_linear_infinite\\]{animation:ct-spin 0.6s linear infinite;}
-.cursor-pointer{cursor:pointer;}
-.resize{resize:both;}
-.items-center{align-items:center;}
-.justify-end{justify-content:flex-end;}
-.justify-center{justify-content:center;}
-.gap-2{gap:0.5rem;}
-.gap-8px{gap:8px;}
-.overflow-y-auto{overflow-y:auto;}
-.whitespace-pre-wrap{white-space:pre-wrap;}
-.break-words{overflow-wrap:break-word;}
-.border-2{border-width:2px;}
-.border-\\[\\#e0e0e0\\]{--un-border-opacity:1;border-color:rgb(224 224 224 / var(--un-border-opacity));}
-.border-t-\\[\\#00c4b6\\]{--un-border-opacity:1;--un-border-top-opacity:var(--un-border-opacity);border-top-color:rgb(0 196 182 / var(--un-border-top-opacity));}
-.rounded-\\[10px\\]{border-radius:10px;}
-.rounded-full{border-radius:9999px;}
-.border-none{border-style:none;}
-.bg-\\[\\#00c4b6\\]{--un-bg-opacity:1;background-color:rgb(0 196 182 / var(--un-bg-opacity)) /* #00c4b6 */;}
-.bg-\\[\\#eee\\]{--un-bg-opacity:1;background-color:rgb(238 238 238 / var(--un-bg-opacity)) /* #eee */;}
-.bg-\\[\\#f0f0f0\\]{--un-bg-opacity:1;background-color:rgb(240 240 240 / var(--un-bg-opacity)) /* #f0f0f0 */;}
-.bg-white{--un-bg-opacity:1;background-color:rgb(255 255 255 / var(--un-bg-opacity)) /* #fff */;}
-.hover\\:bg-\\[\\#00a89a\\]:hover{--un-bg-opacity:1;background-color:rgb(0 168 154 / var(--un-bg-opacity)) /* #00a89a */;}
-.hover\\:bg-\\[\\#e0e0e0\\]:hover{--un-bg-opacity:1;background-color:rgb(224 224 224 / var(--un-bg-opacity)) /* #e0e0e0 */;}
-.p-\\[14px_16px\\]{padding:14px 16px;}
-.p-0{padding:0;}
-.px{padding-left:1rem;padding-right:1rem;}
-.py-2{padding-top:0.5rem;padding-bottom:0.5rem;}
-.text-\\[13px\\]{font-size:13px;}
-.text-\\[14px\\]{font-size:14px;}
-.text-\\[15px\\]{font-size:15px;}
-.text-\\[\\#222\\]{--un-text-opacity:1;color:rgb(34 34 34 / var(--un-text-opacity)) /* #222 */;}
-.text-\\[\\#333\\]{--un-text-opacity:1;color:rgb(51 51 51 / var(--un-text-opacity)) /* #333 */;}
-.text-\\[\\#888\\]{--un-text-opacity:1;color:rgb(136 136 136 / var(--un-text-opacity)) /* #888 */;}
-.text-\\[\\#e74c3c\\]{--un-text-opacity:1;color:rgb(231 76 60 / var(--un-text-opacity)) /* #e74c3c */;}
-.text-white{--un-text-opacity:1;color:rgb(255 255 255 / var(--un-text-opacity)) /* #fff */;}
-.hover\\:text-\\[\\#555\\]:hover{--un-text-opacity:1;color:rgb(85 85 85 / var(--un-text-opacity)) /* #555 */;}
-.font-medium{font-weight:500;}
-.leading-\\[1\\.5\\]{line-height:1.5;}
-.shadow-\\[0_4px_24px_rgba\\(0\\,0\\,0\\,\\.2\\)\\]{--un-shadow:0 4px 24px var(--un-shadow-color, rgba(0, 0, 0, .2));box-shadow:var(--un-ring-offset-shadow), var(--un-ring-shadow), var(--un-shadow);}
-.shadow-\\[0_8px_16px_rgba\\(0\\,0\\,0\\,\\.25\\)\\]{--un-shadow:0 8px 16px var(--un-shadow-color, rgba(0, 0, 0, .25));box-shadow:var(--un-ring-offset-shadow), var(--un-ring-shadow), var(--un-shadow);}
-.hover\\:shadow-\\[0_12px_24px_rgba\\(0\\,0\\,0\\,\\.35\\)\\]:hover{--un-shadow:0 12px 24px var(--un-shadow-color, rgba(0, 0, 0, .35));box-shadow:var(--un-ring-offset-shadow), var(--un-ring-shadow), var(--un-shadow);}
-.active\\:shadow-\\[0_4px_8px_rgba\\(0\\,0\\,0\\,\\.2\\)\\]:active{--un-shadow:0 4px 8px var(--un-shadow-color, rgba(0, 0, 0, .2));box-shadow:var(--un-ring-offset-shadow), var(--un-ring-shadow), var(--un-shadow);}
-.outline-none{outline:2px solid transparent;outline-offset:2px;}
-.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms;}
-.duration-100{transition-duration:100ms;}
-.ease-out{transition-timing-function:cubic-bezier(0, 0, 0.2, 1);};
-  `;
-  __decorateClass([
-    r()
-  ], ChromeTranslateSelection.prototype, "phase", 2);
-  __decorateClass([
-    r()
-  ], ChromeTranslateSelection.prototype, "selectedText", 2);
-  __decorateClass([
-    r()
-  ], ChromeTranslateSelection.prototype, "translatedText", 2);
-  __decorateClass([
-    r()
-  ], ChromeTranslateSelection.prototype, "loading", 2);
-  __decorateClass([
-    r()
-  ], ChromeTranslateSelection.prototype, "error", 2);
-  __decorateClass([
-    r()
-  ], ChromeTranslateSelection.prototype, "posX", 2);
-  __decorateClass([
-    r()
-  ], ChromeTranslateSelection.prototype, "posY", 2);
-  ChromeTranslateSelection = __decorateClass([
-    t("chrome-translate-selection")
-  ], ChromeTranslateSelection);
-  const ballEl = document.createElement("chrome-translate-ball");
-  document.documentElement.appendChild(ballEl);
-  const selectionEl = document.createElement("chrome-translate-selection");
-  document.documentElement.appendChild(selectionEl);
+    displayNamesCache.set(locale, instance);
+    return instance;
+  }
+  function languageName(code, locale = resolveLocale(getLocale())) {
+    if (!code) {
+      return "";
+    }
+    const override = LANGUAGE_NAME_OVERRIDES[locale]?.[code];
+    if (override) {
+      return override;
+    }
+    try {
+      return getDisplayNames(locale)?.of(code) ?? code.toUpperCase();
+    } catch {
+      return code.toUpperCase();
+    }
+  }
+  function optionList(select, options, value, formatExtra) {
+    const signature = options.map((o) => `${o.value}:${o.label}:${o.disabled ? 1 : 0}`).join("|");
+    if (select.dataset.signature !== signature) {
+      clear(select);
+      for (const option of options) {
+        select.appendChild(h("option", { value: option.value, disabled: option.disabled }, option.label));
+      }
+      select.dataset.signature = signature;
+    }
+    if (value && !options.some((o) => o.value === value) && !Array.from(select.options).some((o) => o.value === value)) {
+      select.appendChild(h("option", { value }, formatExtra ? formatExtra(value) : value));
+    }
+    if (select.value !== value) {
+      select.value = value;
+    }
+  }
+  function setInputValue(el, value) {
+    if (el.value !== value) {
+      el.value = value;
+    }
+  }
+  function buildSegGroup(name, items) {
+    const buttons = new Map();
+    const el = h("div", { "class": "ct-seg", "role": "radiogroup", "aria-label": name });
+    for (const item of items) {
+      const button = h("button", {
+        "type": "button",
+        "class": "ct-seg-btn",
+        "role": "radio",
+        "aria-checked": "false",
+        [item.attr]: item.value,
+        ...item.i18n ? { "data-i18n": item.i18n } : {}
+      }, item.label ?? "");
+      buttons.set(item.value, button);
+      el.appendChild(button);
+    }
+    return { el, buttons };
+  }
+  function buildSelectWrap(select, width) {
+    return h("div", { class: "ct-select-wrap", ...width ? { style: `width:${width};` } : {} }, select, icon("chevron"));
+  }
+  function buildTranslatePanel(controller) {
+    const srcSelect = h("select", { class: "ct-select", id: "ct-src-lang" });
+    srcSelect.addEventListener("change", () => void controller.setLanguage("from", srcSelect.value));
+    const dstSelect = h("select", { class: "ct-select", id: "ct-dst-lang" });
+    dstSelect.addEventListener("change", () => void controller.setLanguage("to", dstSelect.value));
+    const modeGroup = buildSegGroup("Translation Mode", [
+      { value: "text", i18n: "mode_text", attr: "data-val" },
+      { value: "html", i18n: "mode_html", attr: "data-val" }
+    ]);
+    modeGroup.el.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-val]");
+      if (btn?.dataset.val) {
+        controller.setMode(btn.dataset.val);
+      }
+    });
+    const displayGroup = buildSegGroup("Display Mode", [
+      { value: "bilingual", i18n: "display_bilingual", attr: "data-val" },
+      { value: "replace", i18n: "display_replace", attr: "data-val" }
+    ]);
+    displayGroup.el.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-val]");
+      if (btn?.dataset.val) {
+        controller.setDisplayMode(btn.dataset.val);
+      }
+    });
+    const bilingualStyleGroup = buildSegGroup("Bilingual Style", [
+      { value: "accent", i18n: "bilingual_style_accent", attr: "data-bstyle" },
+      { value: "plain", i18n: "bilingual_style_plain", attr: "data-bstyle" },
+      { value: "card", i18n: "bilingual_style_card", attr: "data-bstyle" },
+      { value: "divider", i18n: "bilingual_style_divider", attr: "data-bstyle" },
+      { value: "custom", i18n: "bilingual_style_custom", attr: "data-bstyle" }
+    ]);
+    bilingualStyleGroup.el.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-bstyle]");
+      if (btn?.dataset.bstyle) {
+        controller.setBilingualStyle(btn.dataset.bstyle);
+      }
+    });
+    const bilingualPreviewTranslation = h("div", {
+      "class": "ct-bilingual-preview-translation",
+      "data-preview-style": "accent",
+      "data-i18n": "bilingual_preview_translated"
+    });
+    const bilingualPreview = h("div", { class: "ct-bilingual-preview" }, h("div", { "class": "ct-bilingual-preview-label", "data-i18n": "bilingual_preview" }), h("div", { "class": "ct-bilingual-preview-original", "data-i18n": "bilingual_preview_original" }), bilingualPreviewTranslation);
+    const bilingualCustomInput = h("textarea", {
+      "class": "ct-textarea",
+      "id": "ct-bilingual-custom-css",
+      "maxlength": String(MAX_BILINGUAL_CUSTOM_CSS_LENGTH),
+      "data-i18n-placeholder": "bilingual_custom_css_placeholder",
+      "aria-label": "Custom CSS"
+    });
+    bilingualCustomInput.addEventListener("input", () => controller.setBilingualCustomCss(bilingualCustomInput.value));
+    const bilingualCustomWrap = h("div", { class: "ct-bilingual-custom hidden" }, h("label", { "class": "ct-field-label", "for": "ct-bilingual-custom-css", "data-i18n": "bilingual_custom_css" }), bilingualCustomInput, h("div", { "class": "ct-bilingual-custom-hint", "data-i18n": "bilingual_custom_css_desc" }));
+    const bilingualBlock = h("div", { class: "ct-bilingual-settings" }, h("div", { class: "ct-row" }, h("div", { class: "ct-row-info" }, h("div", { "class": "ct-row-title", "data-i18n": "bilingual_style" }), h("div", { "class": "ct-row-sub", "data-i18n": "bilingual_style_desc" })), bilingualStyleGroup.el), bilingualPreview, bilingualCustomWrap);
+    const selectionSwitch = h("button", {
+      "type": "button",
+      "class": "ct-switch",
+      "role": "switch",
+      "aria-checked": "true",
+      "aria-label": "Selection Translate"
+    }, h("span", { class: "ct-switch-thumb" }));
+    selectionSwitch.addEventListener("click", () => {
+      controller.setSelectionTranslate(selectionSwitch.getAttribute("aria-checked") !== "true");
+    });
+    const batchInput = h("input", {
+      "type": "number",
+      "class": "ct-input",
+      "id": "ct-batch-size",
+      "min": "1",
+      "max": "50",
+      "style": "width:84px;text-align:center;",
+      "aria-label": "Batch Size"
+    });
+    batchInput.addEventListener("change", () => controller.setBatchSize(Number(batchInput.value)));
+    const providerGroup = buildSegGroup("Active Provider", [
+      { value: "chrome", i18n: "provider_chrome", attr: "data-val" },
+      { value: "openai", i18n: "provider_openai", attr: "data-val" }
+    ]);
+    providerGroup.el.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-val]");
+      if (btn?.dataset.val) {
+        controller.setProvider(btn.dataset.val);
+      }
+    });
+    const apiKeyInput = h("input", {
+      type: "password",
+      class: "ct-input",
+      id: "ct-api-key",
+      style: "padding-right:34px;"
+    });
+    apiKeyInput.addEventListener("input", () => controller.setOpenAIField("apiKey", apiKeyInput.value));
+    const toggleKeyBtn = h("button", {
+      "type": "button",
+      "class": "ct-btn ct-btn-ghost ct-btn-icon ct-input-suffix-btn",
+      "data-i18n-title": "show_key",
+      "aria-label": "Show/Hide API Key"
+    }, icon("eye"));
+    toggleKeyBtn.addEventListener("click", () => controller.toggleApiKeyVisible());
+    const baseUrlInput = h("input", { type: "text", class: "ct-input", id: "ct-base-url" });
+    baseUrlInput.addEventListener("input", () => controller.setOpenAIField("baseUrl", baseUrlInput.value));
+    const modelSelect = h("select", { class: "ct-select", id: "ct-model" });
+    modelSelect.addEventListener("change", () => controller.setOpenAIField("model", modelSelect.value));
+    const temperatureInput = h("input", { type: "number", class: "ct-input", id: "ct-temp", step: "0.1", min: "0", max: "2" });
+    temperatureInput.addEventListener("change", () => controller.setOpenAIField("temperature", temperatureInput.value));
+    const maxTokensInput = h("input", { type: "number", class: "ct-input", id: "ct-max-tokens", step: "128", min: "128" });
+    maxTokensInput.addEventListener("change", () => controller.setOpenAIField("maxTokens", maxTokensInput.value));
+    const promptInput = h("textarea", { class: "ct-textarea", id: "ct-prompt" });
+    promptInput.addEventListener("input", () => controller.setOpenAIField("prompt", promptInput.value));
+    const providerCard = h("div", { class: "ct-provider-card" }, h("div", { class: "ct-grid-2" }, h("div", null, h("label", { "class": "ct-field-label", "for": "ct-api-key", "data-i18n": "api_key" }), h("div", { class: "ct-input-icon-wrap" }, apiKeyInput, toggleKeyBtn)), h("div", null, h("label", { "class": "ct-field-label", "for": "ct-base-url", "data-i18n": "base_url" }), baseUrlInput)), h("div", { class: "ct-grid-2" }, h("div", null, h("label", { "class": "ct-field-label", "for": "ct-model", "data-i18n": "model" }), buildSelectWrap(modelSelect)), h("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:8px;" }, h("div", null, h("label", { "class": "ct-field-label", "for": "ct-temp", "data-i18n": "temperature" }), temperatureInput), h("div", null, h("label", { "class": "ct-field-label", "for": "ct-max-tokens", "data-i18n": "max_tokens" }), maxTokensInput))), h("div", null, h("label", { "class": "ct-field-label", "for": "ct-prompt", "data-i18n": "system_prompt" }), promptInput));
+    const el = h("div", { "class": "ct-panel-translate", "role": "tabpanel", "aria-labelledby": "ct-tab-translate" }, h("div", { class: "ct-section-head" }, h("h3", { "class": "ct-section-title", "data-i18n": "sec_translation" }), h("p", { "class": "ct-section-desc", "data-i18n": "sec_translation_desc" })), h("div", { class: "ct-grid-2" }, h("div", null, h("label", { "class": "ct-field-label", "for": "ct-src-lang", "data-i18n": "src_lang" }), buildSelectWrap(srcSelect)), h("div", null, h("label", { "class": "ct-field-label", "for": "ct-dst-lang", "data-i18n": "dst_lang" }), buildSelectWrap(dstSelect))), h("div", { class: "ct-row" }, h("div", { class: "ct-row-info" }, h("div", { "class": "ct-row-title", "data-i18n": "trans_mode" }), h("div", { "class": "ct-row-sub", "data-i18n": "trans_mode_desc" })), modeGroup.el), h("div", { class: "ct-row" }, h("div", { class: "ct-row-info" }, h("div", { "class": "ct-row-title", "data-i18n": "disp_mode" }), h("div", { "class": "ct-row-sub", "data-i18n": "disp_mode_desc" })), displayGroup.el), bilingualBlock, h("div", { class: "ct-row" }, h("div", { class: "ct-row-info" }, h("div", { "class": "ct-row-title", "data-i18n": "sel_trans" }), h("div", { "class": "ct-row-sub", "data-i18n": "sel_trans_desc" })), selectionSwitch), h("div", { class: "ct-row" }, h("div", { class: "ct-row-info" }, h("div", { "class": "ct-row-title", "data-i18n": "batch_size" }), h("div", { "class": "ct-row-sub", "data-i18n": "batch_size_desc" })), batchInput), h("div", { class: "ct-divider" }), h("div", { class: "ct-section-head" }, h("h3", { "class": "ct-section-title", "data-i18n": "sec_provider" }), h("p", { "class": "ct-section-desc", "data-i18n": "sec_provider_desc" })), h("div", { class: "ct-row", style: "margin-bottom:0;" }, h("div", { class: "ct-row-info" }, h("div", { "class": "ct-row-title", "data-i18n": "active_provider" })), providerGroup.el), providerCard);
+    return {
+      el,
+      srcSelect,
+      dstSelect,
+      modeGroup: modeGroup.el,
+      displayGroup: displayGroup.el,
+      bilingualBlock,
+      bilingualStyleGroup: bilingualStyleGroup.el,
+      bilingualPreviewTranslation,
+      bilingualCustomWrap,
+      bilingualCustomInput,
+      selectionSwitch,
+      batchInput,
+      providerGroup: providerGroup.el,
+      providerCard,
+      apiKeyInput,
+      toggleKeyBtn,
+      baseUrlInput,
+      modelSelect,
+      temperatureInput,
+      maxTokensInput,
+      promptInput
+    };
+  }
+  function buildGeneralPanel(controller) {
+    const themeGroup = buildSegGroup("Appearance", [
+      { value: "auto", i18n: "theme_auto", attr: "data-theme-val" },
+      { value: "light", i18n: "theme_light", attr: "data-theme-val" },
+      { value: "dark", i18n: "theme_dark", attr: "data-theme-val" }
+    ]);
+    themeGroup.el.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-theme-val]");
+      if (btn?.dataset.themeVal) {
+        controller.setTheme(btn.dataset.themeVal);
+      }
+    });
+    const localeSelect = h("select", { "class": "ct-select", "aria-label": "Interface Language" }, h("option", { value: "auto" }, "Auto (Browser)"), h("option", { value: "en" }, "English"), h("option", { value: "zh" }, "简体中文"));
+    localeSelect.addEventListener("change", () => controller.setLocale(localeSelect.value));
+    const resetBtn = h("button", {
+      "type": "button",
+      "class": "ct-btn ct-btn-danger ct-btn-sm",
+      "data-i18n": "reset_config"
+    });
+    resetBtn.addEventListener("click", () => controller.resetToDefault());
+    const el = h("div", { "class": "ct-panel-general hidden", "role": "tabpanel", "aria-labelledby": "ct-tab-general" }, h("div", { class: "ct-section-head" }, h("h3", { "class": "ct-section-title", "data-i18n": "sec_general" }), h("p", { "class": "ct-section-desc", "data-i18n": "sec_general_desc" })), h("div", { class: "ct-row" }, h("div", { class: "ct-row-info" }, h("div", { "class": "ct-row-title", "data-i18n": "ui_theme" }), h("div", { "class": "ct-row-sub", "data-i18n": "ui_theme_desc" })), themeGroup.el), h("div", { class: "ct-row" }, h("div", { class: "ct-row-info" }, h("div", { "class": "ct-row-title", "data-i18n": "ui_lang" }), h("div", { "class": "ct-row-sub", "data-i18n": "ui_lang_desc" })), buildSelectWrap(localeSelect, "168px")), h("div", { class: "ct-divider" }), h("div", { class: "ct-row", style: "margin-bottom:0;" }, h("div", { class: "ct-row-info" }, h("div", { "class": "ct-row-title", "data-i18n": "reset_title" }), h("div", { "class": "ct-row-sub", "data-i18n": "reset_desc" })), resetBtn));
+    return { el, themeGroup: themeGroup.el, localeSelect, resetBtn };
+  }
+  function formatPackList(languages, locale) {
+    return languages.map((language) => t("pack_name", { lang: languageName(language, locale) || language })).join(t("list_separator"));
+  }
+  function downloadTaskTitle(task, locale) {
+    if (task.type === "detector") {
+      return t("downloads_task_detector");
+    }
+    const packs = requiredPackLanguages(task.from, task.to);
+    if (packs.length > 0) {
+      return formatPackList(packs, locale);
+    }
+    const fallback = task.to ?? task.from ?? "";
+    return t("pack_name", { lang: languageName(fallback, locale) || fallback });
+  }
+  function buildPackRow(options) {
+    const titleLine = h("div", { class: "ct-pack-title-line" }, h("span", { class: "ct-pack-name" }, options.title), options.badge ? h("span", { class: "ct-lang-badge ct-pack-badge" }, options.badge) : null);
+    const status = h("div", {
+      class: `ct-pack-status${options.statusClass ? ` ${options.statusClass}` : ""}`
+    }, options.status);
+    const bar = typeof options.percent === "number" ? h("div", { class: "ct-download-bar ct-pack-bar" }, h("div", { class: "ct-download-fill", style: `width:${options.percent}%` })) : null;
+    const actionBtn = options.actionLabel && options.onAction ? h("button", {
+      type: "button",
+      class: `ct-btn ct-btn-secondary ct-btn-sm ct-pack-action${options.actionType === "retry" ? " ct-pack-retry" : " ct-pack-download"}`
+    }, options.actionLabel) : null;
+    actionBtn?.addEventListener("click", () => options.onAction?.());
+    return h("div", {
+      "class": "ct-pack-row",
+      "data-pack-key": options.key,
+      "data-pack-kind": options.kind
+    }, h("div", { class: "ct-pack-main" }, titleLine, status, bar), actionBtn);
+  }
+  function buildDownloadsPanel(controller) {
+    const packLabel = h("span", { class: "ct-lang-badge" });
+    const packHint = h("div", { "class": "ct-downloads-note hidden", "data-i18n": "downloads_pivot_note" });
+    const statusText = h("div", { class: "ct-downloads-status" });
+    const progressFill = h("div", { class: "ct-download-fill", style: "width:0%;" });
+    const progressBar = h("div", { class: "ct-download-bar" }, progressFill);
+    const percentText = h("span", { class: "ct-download-item-meta" });
+    const progressRow = h("div", { class: "ct-download-item hidden" }, h("div", { class: "ct-download-item-head" }, h("span", { class: "ct-download-item-title" }), percentText), progressBar);
+    const actionBtn = h("button", { type: "button", class: "ct-btn ct-btn-primary ct-btn-sm hidden" });
+    actionBtn.addEventListener("click", () => void controller.downloadCurrentModel());
+    const searchInput = h("input", {
+      "type": "text",
+      "class": "ct-input ct-input-with-prefix",
+      "data-i18n-placeholder": "downloads_pack_search_placeholder",
+      "aria-label": "Search language packs"
+    });
+    searchInput.addEventListener("input", () => {
+      controller.state.packSearch = searchInput.value;
+      controller.notify();
+    });
+    const listBox = h("div", { class: "ct-list-box ct-pack-list" });
+    const detectorBox = h("div", { class: "ct-list-box ct-detector-list" });
+    const filterGroup = buildSegGroup("Language pack filter", [
+      { value: "all", i18n: "pack_filter_all", attr: "data-filter" },
+      { value: "downloaded", i18n: "pack_filter_downloaded", attr: "data-filter" },
+      { value: "not_downloaded", i18n: "pack_filter_not_downloaded", attr: "data-filter" }
+    ]);
+    filterGroup.el.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-filter]");
+      if (btn?.dataset.filter) {
+        controller.state.packFilter = btn.dataset.filter;
+        controller.notify();
+      }
+    });
+    const el = h("div", { "class": "ct-panel-downloads hidden", "role": "tabpanel", "aria-labelledby": "ct-tab-downloads" }, h("div", { class: "ct-section-head" }, h("h3", { "class": "ct-section-title", "data-i18n": "downloads_sec" }), h("p", { "class": "ct-section-desc", "data-i18n": "downloads_sec_desc" })), h("div", { class: "ct-downloads-card" }, h("div", { class: "ct-downloads-card-head" }, h("span", { "class": "ct-downloads-card-title", "data-i18n": "downloads_required_packs" }), packLabel), packHint, statusText, progressRow, h("div", { class: "ct-downloads-actions" }, actionBtn)), h("div", { class: "ct-section-head ct-section-head-spaced" }, h("h3", { "class": "ct-section-title", "data-i18n": "downloads_packs_title" }), h("p", { "class": "ct-section-desc", "data-i18n": "downloads_packs_desc" })), h("div", { class: "ct-downloads-toolbar" }, h("div", { class: "ct-input-icon-wrap" }, icon("search"), searchInput), filterGroup.el), listBox, h("div", { class: "ct-section-head ct-section-head-spaced" }, h("h3", { "class": "ct-section-title", "data-i18n": "downloads_other_models" })), detectorBox);
+    return { el, packLabel, packHint, statusText, progressRow, progressFill, percentText, actionBtn, searchInput, filterGroup: filterGroup.el, listBox, detectorBox };
+  }
+  function buildCachePanel(controller) {
+    const countPill = h("span", { class: "ct-count-pill" });
+    const searchInput = h("input", {
+      "type": "text",
+      "class": "ct-input ct-input-with-prefix",
+      "data-i18n-placeholder": "search_placeholder",
+      "aria-label": "Search cache"
+    });
+    searchInput.addEventListener("input", () => {
+      controller.state.cacheSearch = searchInput.value;
+      controller.notify();
+    });
+    const sortSelect = h("select", { "class": "ct-select", "aria-label": "Sort cache" }, h("option", { "value": "freq", "data-i18n": "sort_freq" }), h("option", { "value": "recent", "data-i18n": "sort_recent" }));
+    sortSelect.addEventListener("change", () => {
+      controller.state.cacheSort = sortSelect.value === "recent" ? "recent" : "freq";
+      controller.notify();
+    });
+    const clearBtn = h("button", { "type": "button", "class": "ct-btn ct-btn-danger ct-btn-sm", "data-i18n": "clear_all" });
+    clearBtn.addEventListener("click", () => controller.clearCache());
+    const listBox = h("div", { class: "ct-list-box" });
+    listBox.addEventListener("click", (e) => {
+      const target = e.target;
+      if (target.closest(".ct-clear-search")) {
+        controller.state.cacheSearch = "";
+        controller.notify();
+        return;
+      }
+      const row = target.closest(".ct-cache-item");
+      if (!row?.dataset.key) {
+        return;
+      }
+      if (target.closest(".ct-del-cache")) {
+        controller.deleteCacheEntry(row.dataset.key);
+      } else if (target.closest(".ct-edit-cache")) {
+        controller.openEdit(row.dataset.key);
+      }
+    });
+    const el = h("div", { "class": "ct-panel-cache hidden", "role": "tabpanel", "aria-labelledby": "ct-tab-cache" }, h("div", { class: "ct-toolbar" }, countPill, h("div", { class: "ct-input-icon-wrap" }, icon("search"), searchInput), buildSelectWrap(sortSelect, "128px"), clearBtn), listBox);
+    return { el, countPill, searchInput, sortSelect, clearBtn, listBox };
+  }
+  function buildLogsPanel(controller) {
+    const filter = buildSegGroup("Log Level Filter", [
+      { value: "ALL", i18n: "log_all", attr: "data-level" },
+      { value: "INFO", i18n: "log_info", attr: "data-level" },
+      { value: "WARN", i18n: "log_warn", attr: "data-level" },
+      { value: "ERROR", i18n: "log_error", attr: "data-level" }
+    ]);
+    filter.el.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-level]");
+      if (btn?.dataset.level) {
+        controller.state.logFilter = btn.dataset.level;
+        controller.notify();
+      }
+    });
+    const countPill = h("span", { class: "ct-count-pill" });
+    const refreshBtn = h("button", { type: "button", class: "ct-btn ct-btn-secondary ct-btn-sm" }, icon("refresh"), h("span", { "data-i18n": "refresh" }));
+    refreshBtn.addEventListener("click", () => controller.refreshLogs());
+    const clearBtn = h("button", { "type": "button", "class": "ct-btn ct-btn-danger ct-btn-sm", "data-i18n": "clear" });
+    clearBtn.addEventListener("click", () => controller.clearLogs());
+    const listBox = h("div", { class: "ct-list-box" });
+    const el = h("div", { "class": "ct-panel-logs hidden", "role": "tabpanel", "aria-labelledby": "ct-tab-logs" }, h("div", { class: "ct-toolbar", style: "justify-content:space-between;" }, h("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;" }, filter.el, countPill), h("div", { style: "display:flex;align-items:center;gap:6px;" }, refreshBtn, clearBtn)), listBox);
+    return { el, filterGroup: filter.el, filterButtons: filter.buttons, countPill, refreshBtn, clearBtn, listBox };
+  }
+  function buildSettings(controller) {
+    const title = h("h2", { class: "ct-main-title", id: "ct-settings-title" });
+    const closeBtn = h("button", {
+      "type": "button",
+      "class": "ct-btn ct-btn-ghost ct-btn-icon-md",
+      "data-i18n-title": "close_settings",
+      "aria-label": "Close Settings"
+    }, icon("closeMd"));
+    closeBtn.addEventListener("click", () => controller.closeSettings());
+    const tabItems = [
+      { tab: "translate", i18n: "tab_translate", iconName: "tabTranslate" },
+      { tab: "general", i18n: "tab_general", iconName: "tabGeneral" },
+      { tab: "downloads", i18n: "tab_downloads", iconName: "tabDownloads" },
+      { tab: "cache", i18n: "tab_cache", iconName: "tabCache" },
+      { tab: "logs", i18n: "tab_logs", iconName: "tabLogs" }
+    ];
+    const tabs = new Map();
+    const tablist = h("div", { "class": "ct-tablist", "role": "tablist", "aria-orientation": "vertical" });
+    for (const item of tabItems) {
+      const button = h("button", {
+        "type": "button",
+        "class": "ct-tab",
+        "role": "tab",
+        "id": `ct-tab-${item.tab}`,
+        "aria-selected": item.tab === "translate" ? "true" : "false",
+        "aria-controls": `ct-panel-${item.tab}`,
+        "tabIndex": item.tab === "translate" ? 0 : -1,
+        "data-tab": item.tab
+      }, icon(item.iconName), h("span", { "data-i18n": item.i18n }));
+      button.addEventListener("click", () => controller.setTab(item.tab));
+      tabs.set(item.tab, button);
+      tablist.appendChild(button);
+    }
+    tablist.addEventListener("keydown", (e) => {
+      const buttons = Array.from(tablist.querySelectorAll(".ct-tab"));
+      const rootNode = tablist.getRootNode();
+      const active = rootNode.activeElement ?? document.activeElement;
+      const idx = active ? buttons.indexOf(active) : -1;
+      if (idx === -1) {
+        return;
+      }
+      let next = -1;
+      if (e.key === "ArrowDown") {
+        next = (idx + 1) % buttons.length;
+      } else if (e.key === "ArrowUp") {
+        next = (idx - 1 + buttons.length) % buttons.length;
+      } else if (e.key === "Home") {
+        next = 0;
+      } else if (e.key === "End") {
+        next = buttons.length - 1;
+      }
+      if (next !== -1) {
+        e.preventDefault();
+        buttons[next].focus();
+        controller.setTab(buttons[next].dataset.tab);
+      }
+    });
+    const themeCycleBtn = h("button", {
+      "type": "button",
+      "class": "ct-btn ct-btn-ghost ct-btn-icon",
+      "data-i18n-title": "toggle_theme",
+      "aria-label": "Toggle Theme"
+    }, icon("moon"));
+    themeCycleBtn.addEventListener("click", () => controller.cycleTheme());
+    const version = h("span", { class: "ct-version" }, `v${"0.0.5"}`);
+    const translate = buildTranslatePanel(controller);
+    const general = buildGeneralPanel(controller);
+    const downloads = buildDownloadsPanel(controller);
+    const cache2 = buildCachePanel(controller);
+    const logs2 = buildLogsPanel(controller);
+    translate.el.id = "ct-panel-translate";
+    general.el.id = "ct-panel-general";
+    downloads.el.id = "ct-panel-downloads";
+    cache2.el.id = "ct-panel-cache";
+    logs2.el.id = "ct-panel-logs";
+    const head = h("div", { class: "ct-main-head" }, title, closeBtn);
+    const main = h("section", { class: "ct-main" }, head, h("div", { class: "ct-main-body" }, translate.el, general.el, downloads.el, cache2.el, logs2.el));
+    let scrollRaf = 0;
+    const onScroll = () => {
+      if (scrollRaf) {
+        return;
+      }
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        const scrolled = main.scrollTop > 4;
+        head.classList.toggle("is-scrolled", scrolled);
+        main.classList.toggle("is-scrolled", scrolled);
+      });
+    };
+    main.addEventListener("scroll", onScroll, { passive: true });
+    const cleanup = () => {
+      main.removeEventListener("scroll", onScroll);
+      if (scrollRaf) {
+        cancelAnimationFrame(scrollRaf);
+        scrollRaf = 0;
+      }
+    };
+    const backdrop = h("div", { class: "ct-backdrop hidden", role: "presentation" }, h("div", { "class": "ct-dialog", "role": "dialog", "aria-modal": "true", "aria-labelledby": "ct-settings-title" }, h(
+      "aside",
+      { class: "ct-sidebar" },
+      h("div", { class: "ct-brand" }, "Chrome Translate"),
+      tablist,
+      h("div", { class: "ct-sidebar-foot" }, version, themeCycleBtn)
+    ), main));
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) {
+        controller.closeSettings();
+      }
+    });
+    return { backdrop, closeBtn, title, tabs, tablist, themeCycleBtn, version, translate, general, downloads, cache: cache2, logs: logs2, main, head, cleanup };
+  }
+  function buildEditDialog(controller) {
+    const title = h("h3", { "style": "margin:0;font-size:16px;font-weight:600;", "id": "ct-edit-title", "data-i18n": "edit_cache_title" });
+    const closeBtn = h("button", { "type": "button", "class": "ct-btn ct-btn-ghost ct-btn-icon", "aria-label": "Close" }, icon("close"));
+    const lang = h("span", { class: "ct-lang-badge" });
+    const freq = h("span", { class: "ct-freq-badge" });
+    const src = h("textarea", { class: "ct-textarea", id: "ct-edit-src", readOnly: true, style: "min-height:68px;" });
+    const dst = h("textarea", { class: "ct-textarea", id: "ct-edit-dst", style: "min-height:96px;" });
+    const cancelBtn = h("button", { "type": "button", "class": "ct-btn ct-btn-secondary", "data-i18n": "cancel" });
+    const saveBtn = h("button", { "type": "button", "class": "ct-btn ct-btn-primary", "data-i18n": "save_changes" });
+    closeBtn.addEventListener("click", () => controller.closeEdit());
+    cancelBtn.addEventListener("click", () => controller.closeEdit());
+    saveBtn.addEventListener("click", () => controller.saveEdit(dst.value));
+    const backdrop = h(
+      "div",
+      { class: "ct-backdrop ct-backdrop-high hidden", role: "presentation" },
+      h("div", { "class": "ct-dialog ct-dialog-sm", "role": "dialog", "aria-modal": "true", "aria-labelledby": "ct-edit-title" }, h("div", { style: "display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;" }, title, closeBtn), h("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:14px;" }, lang, freq), h("div", { style: "margin-bottom:12px;" }, h("label", { "class": "ct-field-label", "for": "ct-edit-src", "data-i18n": "edit_source" }), src), h("div", null, h("label", { "class": "ct-field-label", "for": "ct-edit-dst", "data-i18n": "edit_translated" }), dst), h("div", { style: "display:flex;justify-content:flex-end;gap:8px;margin-top:18px;" }, cancelBtn, saveBtn))
+    );
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) {
+        controller.closeEdit();
+      }
+    });
+    return { backdrop, title, closeBtn, lang, freq, src, dst, cancelBtn, saveBtn };
+  }
+  function buildConfirmDialog(controller) {
+    const title = h("h3", { style: "margin:0;font-size:16px;font-weight:600;", id: "ct-confirm-title" });
+    const message = h("p", { style: "margin:0 0 18px;font-size:13px;color:var(--ct-text-secondary);" });
+    const cancelBtn = h("button", { type: "button", class: "ct-btn ct-btn-secondary" });
+    const okBtn = h("button", { type: "button", class: "ct-btn ct-btn-primary", style: "background:var(--ct-error-text);color:#ffffff;" });
+    cancelBtn.addEventListener("click", () => controller.closeConfirm());
+    okBtn.addEventListener("click", () => controller.confirmOk());
+    const backdrop = h(
+      "div",
+      { class: "ct-backdrop ct-backdrop-high hidden", role: "presentation" },
+      h("div", { "class": "ct-dialog ct-dialog-sm", "role": "dialog", "aria-modal": "true", "aria-labelledby": "ct-confirm-title" }, h("div", { style: "display:flex;align-items:center;gap:10px;margin-bottom:8px;" }, h("span", { style: "color:var(--ct-error-text);display:inline-flex;" }, icon("alert")), title), message, h("div", { style: "display:flex;justify-content:flex-end;gap:8px;" }, cancelBtn, okBtn))
+    );
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) {
+        controller.closeConfirm();
+      }
+    });
+    return { backdrop, title, message, cancelBtn, okBtn };
+  }
+  class AppView {
+    constructor(host, root, controller) {
+      this.lastSettingsOpen = false;
+      this.lastEditOpen = false;
+      this.lastEditKey = "";
+      this.lastCacheSignature = "";
+      this.lastLogSignature = "";
+      this.lastDownloadsSignature = "";
+      this.lastIconState = "";
+      this.dragState = null;
+      this.snapping = false;
+      this.suppressClick = false;
+      this.hoverSuppressed = false;
+      this.onWindowResize = () => {
+        if (!this.dragState && !this.snapping) {
+          this.updateBall();
+        }
+      };
+      this.onSettingsWheel = (e) => {
+        if (!this.controller.state.settingsOpen) {
+          return;
+        }
+        const main = this.settings.main;
+        if (!e.composedPath().includes(main)) {
+          e.preventDefault();
+          return;
+        }
+        const noScroll = main.scrollHeight <= main.clientHeight;
+        const atTop = main.scrollTop <= 0;
+        const atBottom = main.scrollTop + main.clientHeight >= main.scrollHeight - 1;
+        if (noScroll || e.deltaY < 0 && atTop || e.deltaY > 0 && atBottom) {
+          e.preventDefault();
+        }
+      };
+      this.onDocumentPointerMove = () => {
+        document.removeEventListener("pointermove", this.onDocumentPointerMove);
+        if (this.hoverSuppressed && !this.dragState) {
+          this.setHoverSuppressed(false);
+        }
+      };
+      this.host = host;
+      this.root = root;
+      this.controller = controller;
+      this.ballIconSlot = h("span", null, icon("translate"));
+      this.ballMain = h("button", {
+        "type": "button",
+        "class": "ct-fab-main",
+        "title": "Translate Page",
+        "aria-label": "Translate Page"
+      }, this.ballIconSlot);
+      this.ballSettings = h("button", {
+        "type": "button",
+        "class": "ct-fab-settings",
+        "title": "Open Settings",
+        "aria-label": "Open Settings"
+      }, icon("setting"));
+      this.ballWrap = h("div", {
+        "class": "ct-fab ct-fab-live",
+        "data-state": "ready",
+        "data-side": "right",
+        "data-vdir": "down",
+        "role": "region",
+        "aria-label": "Chrome Translate Floating Controls"
+      }, this.ballMain, h("span", { "class": "ct-fab-divider", "aria-hidden": "true" }), this.ballSettings);
+      this.bindBallEvents();
+      window.addEventListener("resize", this.onWindowResize);
+      this.cleanupScrollbarWatch = watchScrollbarChange((info) => {
+        Object.assign(SCROLLBAR_INFO, info);
+        this.updateBall();
+      });
+      const selCore = h("span", { class: "ct-sel-btn-core" }, icon("translate"));
+      this.selBtn = h("button", {
+        "type": "button",
+        "class": "ct-sel-btn hidden",
+        "title": "Translate Selection",
+        "aria-label": "Translate Selection"
+      }, selCore);
+      this.selBtn.addEventListener("click", () => {
+        const rect = this.selBtn.getBoundingClientRect();
+        this.controller.openSelectionPopover({ left: rect.left, bottom: rect.bottom });
+      });
+      this.popoverLang = h("span", { class: "ct-popover-lang" });
+      this.popoverCopyBtn = h("button", {
+        "type": "button",
+        "class": "ct-btn ct-btn-ghost ct-btn-icon",
+        "title": "Copy translation",
+        "aria-label": "Copy translation"
+      }, icon("copy"));
+      this.popoverCopyBtn.addEventListener("click", () => this.controller.copySelection());
+      this.popoverCloseBtn = h("button", {
+        "type": "button",
+        "class": "ct-btn ct-btn-ghost ct-btn-icon",
+        "title": "Close",
+        "aria-label": "Close"
+      }, icon("close"));
+      this.popoverCloseBtn.addEventListener("click", () => this.controller.closeSelection());
+      this.popoverBody = h("div", { class: "ct-popover-body" });
+      this.popoverProvider = h("span");
+      this.popoverStatus = h("span");
+      this.popoverFoot = h("div", { class: "ct-popover-foot" }, this.popoverProvider, this.popoverStatus);
+      this.popover = h("div", {
+        "class": "ct-popover hidden",
+        "role": "dialog",
+        "aria-label": "Translation Result"
+      }, h("div", { class: "ct-popover-head" }, this.popoverLang, h("div", { style: "display:flex;gap:2px;" }, this.popoverCopyBtn, this.popoverCloseBtn)), this.popoverBody, this.popoverFoot);
+      this.settings = buildSettings(controller);
+      this.settings.backdrop.addEventListener("wheel", this.onSettingsWheel, { passive: false });
+      this.edit = buildEditDialog(controller);
+      this.confirm = buildConfirmDialog(controller);
+      this.toastText = h("span", { class: "ct-toast-text" });
+      this.toastLayer = h(
+        "div",
+        { "class": "ct-toast-layer", "data-visible": "false" },
+        h("div", { "class": "ct-toast", "role": "status", "aria-live": "polite", "aria-atomic": "true" }, h("span", { "class": "ct-toast-icon", "aria-hidden": "true" }, icon("translate")), this.toastText)
+      );
+      appendChildren(this.root, [
+        this.ballWrap,
+        this.selBtn,
+        this.popover,
+        this.settings.backdrop,
+        this.edit.backdrop,
+        this.confirm.backdrop,
+        this.toastLayer
+      ]);
+    }
+    setHoverSuppressed(value) {
+      this.hoverSuppressed = value;
+      if (value) {
+        this.ballWrap.dataset.hoverSuppressed = "true";
+      } else {
+        delete this.ballWrap.dataset.hoverSuppressed;
+      }
+    }
+    blurBallFocus() {
+      const root = this.ballWrap.getRootNode();
+      const active = root.activeElement;
+      active?.blur();
+    }
+    getViewportSize() {
+      const doc = document.documentElement;
+      return {
+        width: doc.clientWidth || window.innerWidth,
+        height: doc.clientHeight || window.innerHeight
+      };
+    }
+    destroy() {
+      window.removeEventListener("resize", this.onWindowResize);
+      document.removeEventListener("pointermove", this.onDocumentPointerMove);
+      this.settings.backdrop.removeEventListener("wheel", this.onSettingsWheel);
+      this.settings.cleanup();
+      this.cleanupScrollbarWatch?.();
+      if (this.snapTimer) {
+        clearTimeout(this.snapTimer);
+        this.snapTimer = void 0;
+      }
+    }
+    bindBallEvents() {
+      const ball = this.ballWrap;
+      const onPointerMove = (e) => {
+        const drag = this.dragState;
+        if (!drag || e.pointerId !== drag.pointerId) {
+          return;
+        }
+        const dx = e.clientX - drag.startX;
+        const dy = e.clientY - drag.startY;
+        if (!drag.moved && Math.hypot(dx, dy) < 5) {
+          return;
+        }
+        if (!drag.moved) {
+          drag.moved = true;
+          try {
+            ball.setPointerCapture(e.pointerId);
+          } catch {
+          }
+          if (this.snapTimer) {
+            clearTimeout(this.snapTimer);
+            this.snapTimer = void 0;
+            this.snapping = false;
+            ball.removeAttribute("data-snapping");
+          }
+          ball.setAttribute("data-dragging", "true");
+          ball.removeAttribute("data-snapping");
+          ball.style.right = "auto";
+          ball.style.removeProperty("bottom");
+        }
+        const viewport = this.getViewportSize();
+        const maxLeft = Math.max(0, viewport.width - 40);
+        const nextLeft = Math.min(maxLeft, Math.max(0, e.clientX - drag.offsetX));
+        const nextTop = Math.min(viewport.height - 48, Math.max(8, e.clientY - drag.offsetY));
+        ball.style.left = `${nextLeft}px`;
+        ball.style.top = `${nextTop}px`;
+      };
+      const onPointerUp = (e) => {
+        const drag = this.dragState;
+        if (!drag || e.pointerId !== drag.pointerId) {
+          return;
+        }
+        if (drag.moved) {
+          try {
+            if (ball.hasPointerCapture(e.pointerId)) {
+              ball.releasePointerCapture(e.pointerId);
+            }
+          } catch {
+          }
+        }
+        this.dragState = null;
+        if (!drag.moved) {
+          return;
+        }
+        this.suppressClick = true;
+        setTimeout(() => {
+          this.suppressClick = false;
+        }, 120);
+        this.setHoverSuppressed(true);
+        this.blurBallFocus();
+        document.addEventListener("pointermove", this.onDocumentPointerMove);
+        ball.removeAttribute("data-dragging");
+        const rect = ball.getBoundingClientRect();
+        const styleLeft = Number.parseFloat(ball.style.left);
+        const styleTop = Number.parseFloat(ball.style.top);
+        const currentLeft = Number.isFinite(styleLeft) ? styleLeft : rect.left;
+        const currentTop = Number.isFinite(styleTop) ? styleTop : rect.top;
+        const viewport = this.getViewportSize();
+        const centerX = currentLeft + rect.width / 2;
+        const nextSide = centerX < viewport.width / 2 ? "left" : "right";
+        const targetLeft = nextSide === "left" ? 0 : viewport.width - 40;
+        const clampedTop = Math.min(viewport.height - 48, Math.max(8, currentTop));
+        const topPct = clampedTop / viewport.height * 100;
+        ball.dataset.side = nextSide;
+        ball.setAttribute("data-snapping", "true");
+        ball.style.right = "auto";
+        ball.style.removeProperty("bottom");
+        ball.style.left = `${targetLeft}px`;
+        ball.style.top = `${clampedTop}px`;
+        this.snapping = true;
+        if (this.snapTimer) {
+          clearTimeout(this.snapTimer);
+        }
+        this.snapTimer = setTimeout(() => {
+          this.snapTimer = void 0;
+          this.snapping = false;
+          ball.removeAttribute("data-snapping");
+          ball.style.removeProperty("left");
+          ball.style.removeProperty("right");
+          ball.style.removeProperty("top");
+          this.controller.setBallDock(nextSide, topPct);
+          this.updateBall();
+        }, 270);
+      };
+      const onPointerDown = (e) => {
+        if (e.button !== 0) {
+          return;
+        }
+        if (this.snapTimer) {
+          clearTimeout(this.snapTimer);
+          this.snapTimer = void 0;
+          this.snapping = false;
+          ball.removeAttribute("data-snapping");
+          const side = ball.dataset.side || this.controller.state.config.side;
+          const styleTop = Number.parseFloat(ball.style.top);
+          const top = Number.isFinite(styleTop) ? styleTop : ball.getBoundingClientRect().top;
+          ball.style.removeProperty("left");
+          ball.style.removeProperty("right");
+          ball.style.removeProperty("top");
+          this.controller.setBallDock(side, top / this.getViewportSize().height * 100);
+          this.updateBall();
+        }
+        const rect = ball.getBoundingClientRect();
+        this.dragState = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          offsetX: e.clientX - rect.left,
+          offsetY: e.clientY - rect.top,
+          moved: false
+        };
+      };
+      ball.addEventListener("pointerdown", onPointerDown);
+      ball.addEventListener("pointermove", onPointerMove);
+      ball.addEventListener("pointerup", onPointerUp);
+      ball.addEventListener("pointercancel", onPointerUp);
+      this.ballMain.addEventListener("click", (e) => {
+        if (this.suppressClick) {
+          return;
+        }
+        if (e.detail > 0) {
+          this.blurBallFocus();
+        }
+        this.controller.toggleTranslate();
+      });
+      this.ballSettings.addEventListener("click", (e) => {
+        if (this.suppressClick) {
+          return;
+        }
+        if (e.detail > 0) {
+          this.blurBallFocus();
+        }
+        if (this.controller.state.ball.downloading) {
+          this.controller.openSettings("downloads");
+        } else {
+          this.controller.openSettings();
+        }
+      });
+    }
+    update() {
+      const state = this.controller.state;
+      const config = state.config;
+      this.host.setAttribute("data-theme", config.theme);
+      const pageLang = document.documentElement.lang || "en";
+      this.root.setAttribute("lang", pageLang);
+      applyI18n(this.root);
+      this.updateBall();
+      this.updateSelection();
+      this.updateSettings();
+      this.updateEdit();
+      this.updateConfirm();
+      this.updateToast();
+      setLocale(state.uiLocale);
+    }
+    getBallBaseTop() {
+      const { height } = this.getViewportSize();
+      const y = this.controller.state.config.position.y;
+      if (y.endsWith("%")) {
+        const pct = Number.parseFloat(y);
+        if (Number.isFinite(pct)) {
+          return pct / 100 * height;
+        }
+      }
+      if (y) {
+        const px = Number.parseFloat(y);
+        if (Number.isFinite(px)) {
+          return px;
+        }
+      }
+      return height * 0.52;
+    }
+    updateBall() {
+      const state = this.controller.state;
+      const ball = state.ball;
+      const wrap = this.ballWrap;
+      const stateName = ball.downloading ? "downloading" : ball.busy ? "translating" : ball.disabled ? "disabled" : ball.translated ? "translated" : "ready";
+      wrap.dataset.state = stateName;
+      if (stateName === "downloading") {
+        wrap.style.setProperty("--download-progress", String(ball.downloadPercent));
+      } else {
+        wrap.style.removeProperty("--download-progress");
+      }
+      if (!this.dragState && !this.snapping) {
+        wrap.dataset.side = state.config.side;
+        const viewport = this.getViewportSize();
+        const baseTop = this.getBallBaseTop();
+        const expanded = 79;
+        const canExpandUp = baseTop - (expanded - 40) >= 8;
+        const expandUp = baseTop + expanded > viewport.height - 8 && canExpandUp;
+        wrap.dataset.vdir = expandUp ? "up" : "down";
+        if (expandUp) {
+          wrap.style.top = "auto";
+          wrap.style.bottom = `${Math.max(0, viewport.height - (baseTop + 40))}px`;
+        } else {
+          wrap.style.removeProperty("bottom");
+          if (state.config.position.y) {
+            wrap.style.top = state.config.position.y;
+          } else {
+            wrap.style.removeProperty("top");
+          }
+        }
+      }
+      const label = stateName === "downloading" ? t("ball_downloading") : stateName === "disabled" ? t("ball_disabled") : stateName === "translating" ? t("ball_translating") : stateName === "translated" ? t("ball_restore") : t("ball_translate");
+      this.ballMain.title = label;
+      this.ballMain.setAttribute("aria-label", label);
+      this.ballMain.setAttribute("aria-busy", String(stateName === "translating" || stateName === "downloading"));
+      this.ballMain.setAttribute("aria-disabled", String(stateName === "disabled"));
+      this.ballSettings.title = t("ball_settings");
+      this.ballSettings.setAttribute("aria-label", t("ball_settings"));
+      const iconState = stateName === "downloading" ? "download" : stateName === "translating" ? "loader" : "translate";
+      if (iconState !== this.lastIconState) {
+        this.lastIconState = iconState;
+        clear(this.ballIconSlot);
+        const iconEl = icon(iconState);
+        if (iconState === "download") {
+          iconEl.classList.add("ct-icon-download");
+        }
+        this.ballIconSlot.appendChild(iconEl);
+      }
+    }
+    updateSelection() {
+      const state = this.controller.state;
+      const selection = state.selection;
+      const isButton = selection.phase === "button";
+      const isPopover = selection.phase === "popover";
+      setHidden(this.selBtn, !isButton);
+      if (isButton) {
+        this.selBtn.style.left = `${selection.posX}px`;
+        this.selBtn.style.top = `${selection.posY}px`;
+      }
+      this.selBtn.title = t("selection_translate");
+      this.selBtn.setAttribute("aria-label", t("selection_translate"));
+      setHidden(this.popover, !isPopover);
+      if (isPopover) {
+        this.popover.style.left = `${selection.posX}px`;
+        this.popover.style.top = `${selection.posY}px`;
+      }
+      this.popover.setAttribute("aria-label", t("selection_result"));
+      this.popoverCopyBtn.title = t("selection_copy");
+      this.popoverCopyBtn.setAttribute("aria-label", t("selection_copy"));
+      this.popoverCloseBtn.title = t("close");
+      this.popoverCloseBtn.setAttribute("aria-label", t("close"));
+      this.popoverLang.textContent = selection.from && selection.to ? `${selection.from.toUpperCase()} → ${selection.to.toUpperCase()}` : "";
+      const provider = state.config.provider === "chrome" ? t("provider_chrome") : `OpenAI · ${state.config.openai.model}`;
+      this.popoverProvider.textContent = provider;
+      this.popoverStatus.textContent = selection.cached || selection.loading ? t("cached") : t("translated");
+      setHidden(this.popoverFoot, !!selection.error);
+      const signature = `${selection.loading ? 1 : 0}|${selection.error}|${selection.translatedText}|${this.controller.resolvedLocale}`;
+      if (this.popover.dataset.signature !== signature) {
+        this.popover.dataset.signature = signature;
+        clear(this.popoverBody);
+        if (selection.loading) {
+          appendChildren(this.popoverBody, [
+            h("div", { class: "ct-skeleton", style: "width:92%;margin-bottom:8px;" }),
+            h("div", { class: "ct-skeleton", style: "width:68%;" })
+          ]);
+        } else if (selection.error) {
+          const retryBtn = h("button", { type: "button", class: "ct-btn ct-btn-ghost ct-btn-sm" }, t("retry"));
+          retryBtn.addEventListener("click", () => this.controller.retrySelection());
+          appendChildren(this.popoverBody, [
+            h("div", { class: "ct-notice-error" }, h("span", null, selection.error), retryBtn)
+          ]);
+        } else {
+          this.popoverBody.textContent = selection.translatedText;
+        }
+      }
+    }
+    updateSettings() {
+      const state = this.controller.state;
+      const config = state.config;
+      const s = this.settings;
+      setHidden(s.backdrop, !state.settingsOpen);
+      if (state.settingsOpen) {
+        s.main.style.setProperty("--ct-head-height", `${s.head.offsetHeight}px`);
+      }
+      if (state.settingsOpen && !this.lastSettingsOpen) {
+        s.main.scrollTop = 0;
+        s.head.classList.remove("is-scrolled");
+        s.main.classList.remove("is-scrolled");
+        s.closeBtn.focus();
+      }
+      this.lastSettingsOpen = state.settingsOpen;
+      if (this.lastActiveTab !== void 0 && this.lastActiveTab !== state.activeTab) {
+        s.main.scrollTop = 0;
+        s.head.classList.remove("is-scrolled");
+        s.main.classList.remove("is-scrolled");
+      }
+      this.lastActiveTab = state.activeTab;
+      const titleKey = state.activeTab === "translate" ? "tab_translate" : state.activeTab === "general" ? "tab_general" : state.activeTab === "downloads" ? "tab_downloads" : state.activeTab === "cache" ? "tab_cache" : "tab_logs";
+      setText(s.title, t(titleKey));
+      for (const [tab, button] of s.tabs) {
+        const selected = tab === state.activeTab;
+        button.setAttribute("aria-selected", String(selected));
+        button.tabIndex = selected ? 0 : -1;
+      }
+      setHidden(s.translate.el, state.activeTab !== "translate");
+      setHidden(s.general.el, state.activeTab !== "general");
+      setHidden(s.downloads.el, state.activeTab !== "downloads");
+      setHidden(s.cache.el, state.activeTab !== "cache");
+      setHidden(s.logs.el, state.activeTab !== "logs");
+      const gen = s.general;
+      for (const button of gen.themeGroup.querySelectorAll("[data-theme-val]")) {
+        button.setAttribute("aria-checked", String(button.dataset.themeVal === config.theme));
+      }
+      if (gen.localeSelect.value !== config.uiLocale) {
+        gen.localeSelect.value = config.uiLocale;
+      }
+      const tr = s.translate;
+      const locale = this.controller.resolvedLocale;
+      const fromOptions = [{ label: t("language_auto"), value: "auto" }, ...LANGUAGES.map((l) => ({ label: languageName(l.value, locale), value: l.value }))];
+      const toOptions = LANGUAGES.map((l) => ({ label: languageName(l.value, locale), value: l.value }));
+      optionList(tr.srcSelect, fromOptions, config.language.from, (value) => languageName(value, locale));
+      optionList(tr.dstSelect, toOptions, config.language.to, (value) => languageName(value, locale));
+      for (const button of tr.modeGroup.querySelectorAll("[data-val]")) {
+        button.setAttribute("aria-checked", String(button.dataset.val === config.mode));
+      }
+      for (const button of tr.displayGroup.querySelectorAll("[data-val]")) {
+        button.setAttribute("aria-checked", String(button.dataset.val === config.displayMode));
+      }
+      for (const button of tr.bilingualStyleGroup.querySelectorAll("[data-bstyle]")) {
+        button.setAttribute("aria-checked", String(button.dataset.bstyle === config.bilingualStyle));
+      }
+      setHidden(tr.bilingualBlock, config.displayMode !== "bilingual");
+      tr.bilingualPreviewTranslation.dataset.previewStyle = config.bilingualStyle === "custom" ? "accent" : config.bilingualStyle;
+      if (config.bilingualStyle === "custom") {
+        tr.bilingualPreviewTranslation.style.cssText = config.bilingualCustomCss;
+      } else {
+        tr.bilingualPreviewTranslation.removeAttribute("style");
+      }
+      setHidden(tr.bilingualCustomWrap, config.bilingualStyle !== "custom");
+      setInputValue(tr.bilingualCustomInput, config.bilingualCustomCss);
+      tr.selectionSwitch.setAttribute("aria-checked", String(config.selectionTranslate));
+      setInputValue(tr.batchInput, String(config.batchSize));
+      for (const button of tr.providerGroup.querySelectorAll("[data-val]")) {
+        button.setAttribute("aria-checked", String(button.dataset.val === config.provider));
+      }
+      setHidden(tr.providerCard, config.provider !== "openai");
+      tr.apiKeyInput.type = state.apiKeyVisible ? "text" : "password";
+      setInputValue(tr.apiKeyInput, config.openai.apiKey);
+      setInputValue(tr.baseUrlInput, config.openai.baseUrl);
+      const modelOptions = (state.models.list.length > 0 ? state.models.list : [config.openai.model]).map((m) => ({ label: m, value: m }));
+      optionList(tr.modelSelect, modelOptions, config.openai.model);
+      tr.modelSelect.disabled = state.models.loading;
+      setInputValue(tr.temperatureInput, String(config.openai.temperature));
+      setInputValue(tr.maxTokensInput, String(config.openai.maxTokens));
+      setInputValue(tr.promptInput, config.openai.prompt);
+      if (state.activeTab === "downloads") {
+        this.updateDownloadsPanel();
+      }
+      if (state.activeTab === "cache") {
+        this.updateCachePanel();
+      }
+      if (state.activeTab === "logs") {
+        this.updateLogsPanel();
+      }
+    }
+    updateDownloadsPanel() {
+      const state = this.controller.state;
+      const refs = this.settings.downloads;
+      const locale = this.controller.resolvedLocale;
+      const status = state.modelStatus;
+      const tasks = state.downloads;
+      const packs = requiredPackLanguages(status.from, status.to);
+      let packLabelText = "";
+      if (status.provider === "openai") {
+        packLabelText = t("downloads_pack_none");
+      } else if (packs.length > 0) {
+        packLabelText = formatPackList(packs, locale);
+      } else if (state.config.language.from === "auto" || status.from === "auto") {
+        packLabelText = t("downloads_pack_after_detection");
+      } else {
+        packLabelText = t("downloads_pack_none");
+      }
+      setText(refs.packLabel, packLabelText);
+      setHidden(refs.packHint, !(status.provider === "chrome" && packs.length > 1));
+      const fromAuto = state.config.language.from === "auto" && status.provider === "chrome";
+      const activeDetectorTask = tasks.find((task) => task.type === "detector" && task.status === "downloading");
+      const detectorNeeds = fromAuto && (status.detectorAvailability === "downloadable" || status.detectorAvailability === "downloading" || !!activeDetectorTask);
+      const pairTaskId = status.from && status.from !== "auto" && status.to ? translatorTaskId(status.from, status.to) : "";
+      const activeTranslatorTask = tasks.find((task) => task.type === "translator" && task.status === "downloading" && (task.id === pairTaskId || status.from === "auto" && task.to === status.to));
+      let progressTask;
+      let statusText = "";
+      let actionLabel = "";
+      let showAction = false;
+      let showProgress = false;
+      let progressPercent = 0;
+      let progressTitle = "";
+      if (status.loading && status.availability === "unknown" && status.detectorAvailability === void 0 && fromAuto) {
+        statusText = t("downloads_status_checking");
+      } else if (detectorNeeds) {
+        progressTask = activeDetectorTask;
+        if (activeDetectorTask || status.detectorAvailability === "downloading") {
+          statusText = t("downloads_detector_downloading");
+          showProgress = true;
+          progressPercent = progressTask?.percent ?? 0;
+          progressTitle = progressTask ? downloadTaskTitle(progressTask, locale) : t("downloads_detector_downloading");
+        } else if (status.detectorAvailability === "downloadable") {
+          statusText = t("downloads_detector_missing");
+          showAction = true;
+          actionLabel = t("action_download_detector");
+        } else if (status.detectorAvailability === "unavailable" || status.detectorAvailability === "unsupported") {
+          statusText = t("downloads_detector_unavailable");
+        } else {
+          statusText = t("downloads_detector_missing");
+          showAction = true;
+          actionLabel = t("action_download_detector");
+        }
+      } else if (status.provider === "openai") {
+        statusText = t("downloads_openai_info");
+      } else if (activeTranslatorTask) {
+        statusText = t("downloads_status_downloading");
+        progressTask = activeTranslatorTask;
+        showProgress = true;
+        progressPercent = activeTranslatorTask.percent;
+        progressTitle = downloadTaskTitle(activeTranslatorTask, locale);
+      } else {
+        switch (status.availability) {
+          case "available":
+            statusText = t("downloads_status_available");
+            break;
+          case "downloadable":
+            statusText = t("downloads_status_downloadable");
+            showAction = true;
+            actionLabel = t("action_download");
+            break;
+          case "downloading": {
+            statusText = t("downloads_status_downloading");
+            progressTask = tasks.find((task) => task.id === pairTaskId && task.status === "downloading");
+            showProgress = true;
+            progressPercent = progressTask?.percent ?? 0;
+            progressTitle = progressTask ? downloadTaskTitle(progressTask, locale) : t("downloads_status_downloading");
+            break;
+          }
+          case "unavailable":
+          case "unsupported":
+            statusText = t("downloads_status_unavailable");
+            break;
+          default:
+            statusText = status.loading ? t("downloads_status_checking") : t("downloads_status_downloadable");
+            if (!status.loading && status.from && status.from !== "auto") {
+              showAction = true;
+              actionLabel = t("action_download");
+            }
+            break;
+        }
+      }
+      setText(refs.statusText, statusText);
+      setHidden(refs.actionBtn, !showAction);
+      if (showAction) {
+        setText(refs.actionBtn, actionLabel);
+        refs.actionBtn.disabled = status.loading;
+      }
+      setHidden(refs.progressRow, !showProgress);
+      if (showProgress) {
+        const label = refs.progressRow.querySelector(".ct-download-item-title");
+        setText(label, progressTitle);
+        refs.progressFill.style.width = `${progressPercent}%`;
+        setText(refs.percentText, `${progressPercent}%`);
+      }
+      setInputValue(refs.searchInput, state.packSearch);
+      for (const button of refs.filterGroup.querySelectorAll("[data-filter]")) {
+        button.setAttribute("aria-checked", String(button.dataset.filter === state.packFilter));
+      }
+      const packState = state.packAvailability;
+      const sourceLanguage = status.from && status.from !== "auto" ? status.from : "";
+      const targetLanguage = status.to && status.to !== "auto" ? status.to : "";
+      const signature = [
+        tasks.map((task) => `${task.id}:${task.status}:${task.percent}`).join("|"),
+        Object.entries(packState.byLang).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => `${key}:${value}`).join("|"),
+        packState.detectorAvailability ?? "",
+        packState.loading ? "1" : "0",
+        packState.checked ? "1" : "0",
+        state.packSearch,
+        state.packFilter,
+        locale,
+        sourceLanguage,
+        targetLanguage,
+        status.provider
+      ].join("||");
+      if (signature === this.lastDownloadsSignature) {
+        return;
+      }
+      this.lastDownloadsSignature = signature;
+      clear(refs.listBox);
+      clear(refs.detectorBox);
+      const query = state.packSearch.trim().toLowerCase();
+      const requiredOrder = packs.filter((code) => LANGUAGE_PACK_CODES.includes(code));
+      const remaining = LANGUAGE_PACK_CODES.filter((code) => !requiredOrder.includes(code)).slice().sort((a, b) => (languageName(a, locale) || a).localeCompare(languageName(b, locale) || b, locale));
+      const ordered = [...requiredOrder, ...remaining];
+      let renderedCount = 0;
+      for (const code of ordered) {
+        const name = languageName(code, locale) || code;
+        const packTitle = t("pack_name", { lang: name });
+        if (query && !name.toLowerCase().includes(query) && !code.toLowerCase().includes(query) && !packTitle.toLowerCase().includes(query)) {
+          continue;
+        }
+        const activeTask = tasks.find((task) => task.type === "translator" && task.status === "downloading" && requiredPackLanguages(task.from, task.to).includes(code));
+        const latestTask = tasks.find((task) => task.type === "translator" && requiredPackLanguages(task.from, task.to).includes(code));
+        const availability = packState.byLang[code];
+        let rowStatus = "";
+        let statusClass = "";
+        let percent;
+        let rowAction;
+        let actionType;
+        let onAction;
+        let ready = false;
+        if (activeTask) {
+          rowStatus = t("pack_status_downloading", { percent: activeTask.percent });
+          statusClass = "is-downloading";
+          percent = activeTask.percent;
+        } else if (availability === "unavailable" || availability === "unsupported") {
+          rowStatus = t("pack_status_unsupported");
+          statusClass = "is-unsupported";
+        } else if (availability === "available" || latestTask?.status === "done") {
+          rowStatus = t("pack_status_ready");
+          statusClass = "is-ready";
+          ready = true;
+        } else if (latestTask?.status === "error") {
+          rowStatus = `${t("downloads_task_error")}${latestTask.error ? `: ${latestTask.error}` : ""}`;
+          statusClass = "is-error";
+          rowAction = t("action_retry");
+          actionType = "retry";
+          onAction = () => void this.controller.retryDownload(latestTask);
+        } else if (!packState.checked && packState.loading) {
+          rowStatus = t("pack_status_checking");
+        } else if (availability === "downloading") {
+          rowStatus = t("pack_status_downloading", { percent: 0 });
+          statusClass = "is-downloading";
+          percent = 0;
+        } else {
+          rowStatus = t("pack_status_not_ready");
+          rowAction = t("action_download_pack");
+          actionType = "download";
+          onAction = () => void this.controller.downloadLanguagePack(code);
+        }
+        const badge = code === targetLanguage ? t("pack_badge_target") : code === sourceLanguage ? t("pack_badge_source") : void 0;
+        if (state.packFilter === "downloaded" && !ready) {
+          continue;
+        }
+        if (state.packFilter === "not_downloaded" && ready) {
+          continue;
+        }
+        renderedCount++;
+        refs.listBox.appendChild(buildPackRow({
+          key: code,
+          kind: "language",
+          title: packTitle,
+          badge,
+          status: rowStatus,
+          statusClass,
+          percent,
+          actionLabel: rowAction,
+          actionType,
+          onAction
+        }));
+      }
+      if (renderedCount === 0) {
+        appendChildren(refs.listBox, [
+          h("div", { class: "ct-empty" }, h("div", { class: "ct-empty-icon" }, icon("search")), h("div", { class: "ct-empty-title" }, t("downloads_pack_empty")))
+        ]);
+      }
+      const detectorTitle = t("downloads_task_detector");
+      const latestDetectorTask = tasks.find((task) => task.type === "detector");
+      const detectorAvailability = packState.detectorAvailability;
+      let detectorStatus = "";
+      let detectorClass = "";
+      let detectorPercent;
+      let detectorAction;
+      let detectorActionType;
+      let onDetectorAction;
+      if (activeDetectorTask) {
+        detectorStatus = t("pack_status_downloading", { percent: activeDetectorTask.percent });
+        detectorClass = "is-downloading";
+        detectorPercent = activeDetectorTask.percent;
+      } else if (detectorAvailability === "unavailable" || detectorAvailability === "unsupported") {
+        detectorStatus = t("downloads_detector_unavailable");
+        detectorClass = "is-unsupported";
+      } else if (detectorAvailability === "available" || latestDetectorTask?.status === "done") {
+        detectorStatus = t("pack_status_ready");
+        detectorClass = "is-ready";
+      } else if (latestDetectorTask?.status === "error") {
+        detectorStatus = `${t("downloads_task_error")}${latestDetectorTask.error ? `: ${latestDetectorTask.error}` : ""}`;
+        detectorClass = "is-error";
+        detectorAction = t("action_retry");
+        detectorActionType = "retry";
+        onDetectorAction = () => void this.controller.retryDownload(latestDetectorTask);
+      } else if (!packState.checked && packState.loading) {
+        detectorStatus = t("pack_status_checking");
+      } else if (detectorAvailability === "downloading") {
+        detectorStatus = t("pack_status_downloading", { percent: 0 });
+        detectorClass = "is-downloading";
+        detectorPercent = 0;
+      } else {
+        detectorStatus = t("pack_status_not_ready");
+        detectorAction = t("action_download_detector");
+        detectorActionType = "download";
+        onDetectorAction = () => void this.controller.downloadDetector();
+      }
+      refs.detectorBox.appendChild(buildPackRow({
+        key: "detector",
+        kind: "detector",
+        title: detectorTitle,
+        status: detectorStatus,
+        statusClass: detectorClass,
+        percent: detectorPercent,
+        actionLabel: detectorAction,
+        actionType: detectorActionType,
+        onAction: onDetectorAction
+      }));
+    }
+    updateCachePanel() {
+      const state = this.controller.state;
+      const refs = this.settings.cache;
+      const cache2 = state.cache;
+      const info = cache2?.info();
+      const allItems = info?.items ?? [];
+      const total = allItems.length;
+      setText(refs.countPill, total === 1 ? t("cache_entry_one", { n: total }) : t("cache_entry_many", { n: total }));
+      setInputValue(refs.searchInput, state.cacheSearch);
+      if (refs.sortSelect.value !== state.cacheSort) {
+        refs.sortSelect.value = state.cacheSort;
+      }
+      const query = state.cacheSearch.trim().toLowerCase();
+      const filtered = allItems.filter((item) => {
+        const parsed = parseCacheKey(item.key);
+        const src = parsed?.text ?? item.key;
+        return src.toLowerCase().includes(query) || item.value.toLowerCase().includes(query);
+      });
+      filtered.sort((a, b) => state.cacheSort === "freq" ? b.freq - a.freq : b.timestamp - a.timestamp);
+      const signature = `${state.cacheVersion}|${state.cacheSearch}|${state.cacheSort}|${this.controller.resolvedLocale}|${filtered.map((i) => `${i.key}:${i.value}:${i.freq}:${i.timestamp}`).join("\n")}`;
+      if (signature === this.lastCacheSignature) {
+        return;
+      }
+      this.lastCacheSignature = signature;
+      clear(refs.listBox);
+      if (filtered.length === 0) {
+        const hasQuery = query.length > 0;
+        const clearBtn = hasQuery ? h("button", { type: "button", class: "ct-btn ct-btn-secondary ct-btn-sm ct-clear-search" }, t("clear_search")) : null;
+        appendChildren(refs.listBox, [
+          h("div", { class: "ct-empty" }, h("div", { class: "ct-empty-icon" }, icon("database")), h("div", { class: "ct-empty-title" }, t(hasQuery ? "cache_search_empty_title" : "cache_empty_title")), h("div", { class: "ct-empty-sub" }, t(hasQuery ? "cache_search_empty_sub" : "cache_empty_sub")), clearBtn)
+        ]);
+        return;
+      }
+      for (const item of filtered) {
+        const parsed = parseCacheKey(item.key);
+        const dir = parsed ? `${parsed.from.toUpperCase()} → ${parsed.to.toUpperCase()}` : "";
+        const row = h("div", { "class": "ct-cache-item", "data-key": item.key }, h("div", { class: "ct-cache-main" }, h("div", { class: "ct-cache-top" }, h("span", { class: "ct-cache-src" }, parsed?.text ?? item.key), h("span", { class: "ct-lang-badge" }, dir), h("span", { class: "ct-freq-badge" }, `${item.freq}×`)), h("div", { class: "ct-cache-dst" }, item.value)), h("div", { class: "ct-cache-actions" }, h("button", { "type": "button", "class": "ct-btn ct-btn-ghost ct-btn-icon ct-edit-cache", "title": t("cache_edit"), "aria-label": t("cache_edit") }, icon("edit")), h("button", { "type": "button", "class": "ct-btn ct-btn-danger ct-btn-icon ct-del-cache", "title": t("cache_delete"), "aria-label": t("cache_delete") }, icon("trash"))));
+        refs.listBox.appendChild(row);
+      }
+    }
+    updateLogsPanel() {
+      const state = this.controller.state;
+      const refs = this.settings.logs;
+      for (const [level, button] of refs.filterButtons) {
+        button.setAttribute("aria-checked", String(level === state.logFilter));
+      }
+      const allLogs = this.controller.getLogs();
+      const items = state.logFilter === "ALL" ? allLogs : allLogs.filter((l) => l.level.toUpperCase() === state.logFilter);
+      const count = items.length;
+      setText(refs.countPill, count === 1 ? t("log_one", { n: count }) : t("log_many", { n: count }));
+      const signature = `${state.logVersion}|${state.logFilter}|${this.controller.resolvedLocale}|${allLogs.map((l) => `${l.id}:${l.level}:${l.message}`).join("\n")}`;
+      if (signature === this.lastLogSignature) {
+        return;
+      }
+      this.lastLogSignature = signature;
+      clear(refs.listBox);
+      if (items.length === 0) {
+        const filtered = state.logFilter !== "ALL";
+        appendChildren(refs.listBox, [
+          h("div", { class: "ct-empty" }, h("div", { class: "ct-empty-icon" }, icon("logs")), h("div", { class: "ct-empty-title" }, t(filtered ? "log_filter_empty_title" : "log_empty_title")), h("div", { class: "ct-empty-sub" }, t(filtered ? "log_filter_empty_sub" : "log_empty_sub")))
+        ]);
+        return;
+      }
+      for (const entry of items) {
+        const level = entry.level.toUpperCase();
+        const cls = level === "ERROR" ? "ct-lvl-error" : level === "WARN" ? "ct-lvl-warn" : "ct-lvl-info";
+        refs.listBox.appendChild(
+          h("div", { class: "ct-log-item" }, h("span", { class: "ct-log-time" }, entry.formattedTime), h("span", { class: `ct-log-level ${cls}` }, level), h("span", { class: "ct-log-msg" }, entry.message))
+        );
+      }
+    }
+    updateEdit() {
+      const state = this.controller.state;
+      const edit = state.edit;
+      const refs = this.edit;
+      setHidden(refs.backdrop, !edit.open);
+      if (edit.open) {
+        if (!this.lastEditOpen || this.lastEditKey !== edit.key) {
+          refs.lang.textContent = `${edit.from.toUpperCase()} → ${edit.to.toUpperCase()}`;
+          refs.freq.textContent = t("edit_used_times", { n: edit.freq });
+          refs.src.value = edit.text;
+          refs.dst.value = edit.value;
+          refs.dst.focus();
+        } else {
+          refs.freq.textContent = t("edit_used_times", { n: edit.freq });
+        }
+      }
+      this.lastEditOpen = edit.open;
+      this.lastEditKey = edit.key;
+    }
+    updateConfirm() {
+      const state = this.controller.state;
+      const confirm = state.confirm;
+      const refs = this.confirm;
+      setHidden(refs.backdrop, !confirm.open);
+      if (confirm.open) {
+        refs.title.textContent = confirm.title;
+        refs.message.textContent = confirm.message;
+        refs.cancelBtn.textContent = confirm.cancelText;
+        refs.okBtn.textContent = confirm.confirmText;
+        refs.okBtn.style.background = confirm.danger ? "var(--ct-error-text)" : "";
+        refs.okBtn.style.color = confirm.danger ? "#ffffff" : "";
+      }
+    }
+    updateToast() {
+      const toast = this.controller.state.toast;
+      this.toastLayer.dataset.visible = String(toast.visible);
+      setText(this.toastText, toast.message);
+    }
+  }
+  function mountUI(options = {}) {
+    let host = options.host;
+    if (!host) {
+      host = document.createElement("chrome-translate-ui");
+      document.documentElement.appendChild(host);
+    }
+    const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+    clear(shadow);
+    const style = document.createElement("style");
+    style.textContent = styles;
+    shadow.appendChild(style);
+    const root = h("div", { class: "ct-app ct-root" });
+    shadow.appendChild(root);
+    const controller = new AppController({ config: options.config, host });
+    const view = new AppView(host, root, controller);
+    const unsubscribe = controller.subscribe(() => view.update());
+    view.update();
+    return {
+      host,
+      controller,
+      view,
+      destroy: () => {
+        unsubscribe();
+        view.destroy();
+        controller.destroy();
+        host.remove();
+      }
+    };
+  }
+  mountUI();
 
 })();
