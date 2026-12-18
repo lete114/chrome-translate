@@ -1,0 +1,209 @@
+import type { InspectorPick } from '../../src/ui/inspector'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cdp } from 'vitest/browser'
+import { ScopeInspector } from '../../src/ui/inspector'
+
+interface CDPSession {
+  send: (method: string, params?: Record<string, unknown>) => Promise<unknown>
+}
+
+async function mouseMove(x: number, y: number): Promise<void> {
+  await (cdp() as unknown as CDPSession).send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+}
+
+async function clickAt(x: number, y: number): Promise<void> {
+  const session = cdp() as unknown as CDPSession
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+  await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 })
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 })
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+function pointOf(el: Element): { x: number, y: number } {
+  const rect = el.getBoundingClientRect()
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+}
+
+describe('scope inspector overlay', () => {
+  let fixture: HTMLElement
+  let inspector: ScopeInspector | undefined
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    fixture = document.createElement('div')
+    fixture.style.cssText = 'position:absolute;left:40px;top:160px;width:420px;font-size:16px;'
+    fixture.innerHTML = `
+      <main id="main">
+        <article id="article">
+          <p id="para"><span class="inline-text">Inline text</span> paragraph text</p>
+        </article>
+        <aside id="side">Side content</aside>
+        <iframe id="frame" style="width:120px;height:80px;border:1px solid #ccc;"></iframe>
+      </main>
+    `
+    document.body.appendChild(fixture)
+  })
+
+  afterEach(() => {
+    inspector?.stop()
+    inspector = undefined
+    fixture.remove()
+    document.body.innerHTML = ''
+  })
+
+  function startInspector() {
+    const onConfirm = vi.fn<(picks: InspectorPick[]) => void>()
+    const onCancel = vi.fn()
+    inspector = new ScopeInspector({ onConfirm, onCancel })
+    inspector.start()
+    const host = document.querySelector('chrome-translate-inspector') as HTMLElement
+    const shadow = host.shadowRoot!
+    return { onConfirm, onCancel, host, shadow }
+  }
+
+  it('highlights the hovered element and ignores moving over its own toolbar', async () => {
+    const { shadow } = startInspector()
+    const aside = document.querySelector('#side') as HTMLElement
+    const { x, y } = pointOf(aside)
+
+    await mouseMove(x, y)
+    await wait(60)
+    const highlight = shadow.querySelector('.cti-highlight') as HTMLElement
+    const targetRect = aside.getBoundingClientRect()
+    const highlightRect = highlight.getBoundingClientRect()
+    expect(highlight.style.display).not.toBe('none')
+    expect(Math.abs(highlightRect.left - targetRect.left)).toBeLessThanOrEqual(2)
+    expect(Math.abs(highlightRect.top - targetRect.top)).toBeLessThanOrEqual(2)
+    expect(Math.abs(highlightRect.width - targetRect.width)).toBeLessThanOrEqual(2)
+    expect(Math.abs(highlightRect.height - targetRect.height)).toBeLessThanOrEqual(2)
+
+    const toolbar = shadow.querySelector('.cti-toolbar') as HTMLElement
+    const toolbarPoint = pointOf(toolbar)
+    await mouseMove(toolbarPoint.x, toolbarPoint.y)
+    await wait(60)
+    expect(highlight.style.display).toBe('none')
+  })
+
+  it('adds picks on click, blocks page click handlers, and avoids duplicates', async () => {
+    const { shadow } = startInspector()
+    const aside = document.querySelector('#side') as HTMLElement
+    const pageClick = vi.fn()
+    aside.addEventListener('click', pageClick)
+    const { x, y } = pointOf(aside)
+
+    await clickAt(x, y)
+    await wait(60)
+    expect(pageClick).not.toHaveBeenCalled()
+    const items = shadow.querySelectorAll('.cti-item')
+    expect(items).toHaveLength(1)
+    expect(items[0]!.textContent).toContain('aside#side')
+
+    await clickAt(x, y)
+    await wait(60)
+    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+    expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.disabled).toBe(false)
+  })
+
+  it('normalizes include picks, supports role toggle and remove, and confirms', async () => {
+    const { shadow, onConfirm } = startInspector()
+    const span = document.querySelector('.inline-text') as HTMLElement
+    const p = document.querySelector('#para') as HTMLElement
+    const { x, y } = pointOf(span)
+
+    await clickAt(x, y)
+    await wait(60)
+    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+
+    const toggle = shadow.querySelector('[data-role-toggle]') as HTMLButtonElement
+    toggle.click()
+    await wait(20)
+    expect(shadow.querySelector('.cti-item')?.getAttribute('data-role')).toBe('exclude')
+    ;(shadow.querySelector('[data-role-toggle]') as HTMLButtonElement).click()
+    await wait(20)
+    expect(shadow.querySelector('.cti-item')?.getAttribute('data-role')).toBe('include')
+
+    ;(shadow.querySelector('[data-remove]') as HTMLButtonElement).click()
+    await wait(20)
+    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(0)
+    expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.disabled).toBe(true)
+
+    await clickAt(x, y)
+    await wait(60)
+    ;(shadow.querySelector('.cti-confirm') as HTMLButtonElement).click()
+    await wait(20)
+
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    const picks = onConfirm.mock.calls[0]![0]
+    expect(picks).toHaveLength(1)
+    expect(picks[0]!.role).toBe('include')
+    expect(picks[0]!.element).toBe(p)
+    expect(picks[0]!.locator.selector).toBeTruthy()
+    expect(inspector?.active).toBe(false)
+    expect(document.querySelector('chrome-translate-inspector')).toBeNull()
+  })
+
+  it('keeps exclude role on the clicked inline element', async () => {
+    const { shadow, onConfirm } = startInspector()
+    const span = document.querySelector('.inline-text') as HTMLElement
+    const { x, y } = pointOf(span)
+    await clickAt(x, y)
+    await wait(60)
+    ;(shadow.querySelector('[data-role-toggle]') as HTMLButtonElement).click()
+    await wait(20)
+    ;(shadow.querySelector('.cti-confirm') as HTMLButtonElement).click()
+    await wait(20)
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onConfirm.mock.calls[0]![0][0]!.element).toBe(span)
+  })
+
+  it('cancels on Escape without changing picks and stops page key handlers', async () => {
+    const { shadow, onCancel } = startInspector()
+    const aside = document.querySelector('#side') as HTMLElement
+    const pageKey = vi.fn()
+    document.addEventListener('keydown', pageKey)
+    const { x, y } = pointOf(aside)
+    await clickAt(x, y)
+    await wait(60)
+    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await wait(20)
+
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(pageKey).not.toHaveBeenCalled()
+    expect(inspector?.active).toBe(false)
+    expect(document.querySelector('chrome-translate-inspector')).toBeNull()
+    document.removeEventListener('keydown', pageKey)
+  })
+
+  it('adds an ancestor from the breadcrumb and rejects iframe picks', async () => {
+    const { shadow, onConfirm } = startInspector()
+    const article = document.querySelector('#article') as HTMLElement
+    const para = document.querySelector('#para') as HTMLElement
+    const { x, y } = pointOf(para)
+    await mouseMove(x, y)
+    await wait(60)
+
+    const crumbs = [...shadow.querySelectorAll<HTMLButtonElement>('.cti-crumb')]
+    const articleCrumb = crumbs.find(crumb => crumb.textContent?.includes('article#article'))
+    expect(articleCrumb).toBeTruthy()
+    articleCrumb!.click()
+    await wait(20)
+    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+
+    const frame = document.querySelector('#frame') as HTMLElement
+    const framePoint = pointOf(frame)
+    await clickAt(framePoint.x, framePoint.y)
+    await wait(60)
+    expect(shadow.querySelector('.cti-hint')?.textContent).toContain('iframe')
+    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+
+    ;(shadow.querySelector('.cti-confirm') as HTMLButtonElement).click()
+    await wait(20)
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onConfirm.mock.calls[0]![0][0]!.element).toBe(article)
+  })
+})
