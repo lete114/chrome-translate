@@ -7,6 +7,7 @@ import type { LFUCache } from '../utils/LFUCache'
 import type { LogEntry } from '../utils/logger'
 import type { BilingualStyle, Config, ThemeMode } from './config'
 import type { UiLocale } from './i18n'
+import type { InspectorPick } from './inspector'
 import { GM_setClipboard } from '$'
 import { downloadManager, requiredPackLanguages } from '../core/downloads'
 import { LANGUAGE_PACK_CODES } from '../core/languagePacks'
@@ -20,7 +21,9 @@ import { useWatchUrlChange } from '../hooks/useWatchUrlChange'
 import { logger } from '../utils/logger'
 import { clamp, parseCacheKey } from '../utils/public'
 import { DEFAULT_BILINGUAL_CUSTOM_CSS, DEFAULT_CONFIG, loadConfig, MAX_BILINGUAL_CUSTOM_CSS_LENGTH, saveConfig } from './config'
+import { isTopFrame } from './frame'
 import { resolveLocale, setLocale, t } from './i18n'
+import { ScopeInspector } from './inspector'
 
 export type SettingsTab = 'translate' | 'general' | 'downloads' | 'cache' | 'logs'
 export type ModelAvailability = ChromeAvailability | 'unknown'
@@ -117,6 +120,7 @@ export class AppController {
   readonly state: AppState
   private openaiProvider = new OpenAITranslator()
   private renderer?: Awaited<ReturnType<typeof useTranslate>>
+  private scopeInspector?: ScopeInspector
   private listeners = new Set<() => void>()
   private toastTimer?: ReturnType<typeof setTimeout>
   private selectionTimer?: ReturnType<typeof setTimeout>
@@ -328,6 +332,8 @@ export class AppController {
 
   destroy(): void {
     this.destroyed = true
+    this.scopeInspector?.stop()
+    this.scopeInspector = undefined
     this.unsubscribeDownloads?.()
     document.removeEventListener('mousedown', this.onDocumentMouseDown)
     document.removeEventListener('mouseup', this.onDocumentMouseUp)
@@ -645,13 +651,14 @@ export class AppController {
     const wasTranslated = this.state.scope.wasTranslatedBeforeInspector
     this.state.scope.wasTranslatedBeforeInspector = false
     if (!this.applyScopeRule(rule, false)) {
+      if (wasTranslated) {
+        this.startPageTranslation()
+      }
       return
     }
+    this.showToast(t('scope_saved'))
     if (wasTranslated) {
       this.startPageTranslation()
-    }
-    else {
-      this.showToast(t('scope_saved'))
     }
   }
 
@@ -664,7 +671,48 @@ export class AppController {
   }
 
   enterScopeInspector(): void {
-    logger.info('Scope inspector requested')
+    if (!isTopFrame()) {
+      this.showToast(t('scope_top_only'))
+      return
+    }
+    if (this.scopeInspector?.active) {
+      return
+    }
+    this.state.scope.wasTranslatedBeforeInspector = this.state.ball.translated
+    const ctrl = this.renderer
+    if (this.state.ball.translated && ctrl) {
+      ctrl.stop()
+      ctrl.instance.clearElements()
+    }
+    this.state.ball.translated = false
+    this.state.ball.busy = false
+    this.state.settingsOpen = false
+    this.state.edit = { ...this.state.edit, open: false }
+    this.state.selection.phase = 'hidden'
+    clearTimeout(this.selectionTimer)
+    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined, onExtra: undefined }
+    this.scopeInspector?.stop()
+    this.scopeInspector = new ScopeInspector({
+      onConfirm: (picks: InspectorPick[]) => {
+        this.handleInspectorConfirm(picks)
+      },
+      onCancel: () => {
+        this.handleInspectorCancel()
+      },
+    })
+    this.scopeInspector.start()
+    logger.info('Scope inspector started')
+    this.notify()
+  }
+
+  private handleInspectorConfirm(picks: InspectorPick[]): void {
+    this.scopeInspector = undefined
+    this.confirmInspectorSelection(picks)
+  }
+
+  private handleInspectorCancel(): void {
+    this.scopeInspector = undefined
+    this.cancelScopeInspector()
   }
 
   private async ensureModelForTranslation(): Promise<boolean> {
