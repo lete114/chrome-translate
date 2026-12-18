@@ -116,6 +116,16 @@ describe('scope selector', () => {
     expect(result.element).toBe(el)
   })
 
+  it('reports ambiguous when the primary selector matches multiple elements even if a fallback is unique', () => {
+    document.body.innerHTML = '<article id="target" class="post">A</article>'
+    const el = document.querySelector('#target')!
+    const locator = buildLocator(el)!
+    expect(locator.fallbacks?.length).toBeGreaterThan(0)
+
+    document.body.innerHTML = '<article id="target" class="post">A</article><article id="target" class="post">B</article>'
+    expect(resolveLocator(locator).status).toBe('ambiguous')
+  })
+
   it('normalizes inline include targets to the nearest block container', () => {
     document.body.innerHTML = '<article><div class="content"><p><span id="inline">Text</span></p></div></article>'
     const span = document.querySelector('#inline')!

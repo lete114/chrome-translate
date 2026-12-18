@@ -103,9 +103,14 @@ describe('scope rule', () => {
       exclude: [entryFor(document, '#a')],
     }
     const normalizedConflict = normalizeScopeRule(conflict, document)
-    expect(normalizedConflict.include).toHaveLength(0)
+    expect(normalizedConflict.include).toHaveLength(1)
     expect(normalizedConflict.exclude).toHaveLength(1)
-    expect(normalizedConflict.mode).toBe('all')
+    expect(normalizedConflict.mode).toBe('custom')
+    const conflictScope = resolveScope(conflict, document)
+    expect(conflictScope.status).toBe('lost')
+    expect(conflictScope.includeElements).toEqual([])
+    expect(isElementInScope(document.querySelector('#a p')!, conflictScope)).toBe(false)
+    expect(isElementInScope(document.body, conflictScope)).toBe(false)
   })
 
   it('merges include and exclude entries according to scope semantics', () => {
@@ -130,9 +135,38 @@ describe('scope rule', () => {
     expect(excludeOnly.exclude).toHaveLength(1)
 
     const conflict = mergeScopeEntries(withInclude, [article], 'exclude', document)
-    expect(conflict.include).toHaveLength(0)
+    expect(conflict.include).toHaveLength(1)
     expect(conflict.exclude).toHaveLength(1)
-    expect(conflict.mode).toBe('all')
+    expect(conflict.mode).toBe('custom')
+  })
+
+  it('keeps custom mode when excluding an included child or ancestor', () => {
+    document.body.innerHTML = '<article id="a"><section id="inner"><p>Inner</p></section></article><aside id="b"><p>Outside</p></aside>'
+    let rule = createEmptyScopeRule('example.com')
+    rule = mergeScopeEntries(rule, [entryFor(document, '#inner')], 'include', document)
+    rule = mergeScopeEntries(rule, [entryFor(document, '#a')], 'exclude', document)
+
+    expect(rule.mode).toBe('custom')
+    expect(rule.include).toHaveLength(1)
+    expect(rule.exclude).toHaveLength(1)
+    const scope = resolveScope(rule, document)
+    expect(isElementInScope(document.querySelector('#inner p')!, scope)).toBe(false)
+    expect(isElementInScope(document.querySelector('#b')!, scope)).toBe(false)
+  })
+
+  it('treats duplicated selectors as lost instead of translating the page', () => {
+    document.body.innerHTML = '<article id="target" class="post"><p>One</p></article>'
+    const locator = buildLocator(document.querySelector('#target')!)!
+    document.body.innerHTML = '<article id="target" class="post"><p>One</p></article><article id="target" class="post"><p>Two</p></article>'
+    const rule = {
+      ...createEmptyScopeRule('example.com'),
+      mode: 'custom' as const,
+      include: [createScopeEntry(locator, 'target')],
+    }
+    const scope = resolveScope(rule, document)
+    expect(scope.status).toBe('lost')
+    expect(scope.includeElements).toEqual([])
+    expect(isElementInScope(document.querySelector('#target p')!, scope)).toBe(false)
   })
 
   it('deleting the last include returns to all mode while keeping excludes', () => {

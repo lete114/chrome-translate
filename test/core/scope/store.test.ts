@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createEmptyScopeRule, createScopeEntry } from '../../../src/core/scope/rule'
+import { createEmptyScopeRule, createScopeEntry, resolveScope } from '../../../src/core/scope/rule'
 import { buildLocator } from '../../../src/core/scope/selector'
 import {
   deleteScopeRule,
@@ -97,6 +97,61 @@ describe('scope rule store', () => {
     expect(store.rules['host-0.example.com']).toBeUndefined()
     expect(store.rules['host-1.example.com']).toBeDefined()
     expect(store.rules[`host-${MAX_SCOPE_RULES - 1}.example.com`]).toBeDefined()
+  })
+
+  it('deep-sanitizes malformed fingerprint fields and fallbacks', () => {
+    GM_setValue(STORAGE_SCOPE_RULES_KEY, {
+      schemaVersion: 1,
+      rules: {
+        'bad.example.com': {
+          schemaVersion: 1,
+          key: 'bad.example.com',
+          mode: 'custom',
+          include: [{
+            id: 'x',
+            locator: {
+              selector: '#article',
+              fallbacks: ['#other', '', 123, 'y'.repeat(600)],
+              fingerprint: {
+                tag: 'article',
+                id: 123,
+                testId: {},
+                attrs: { 'role': 123, 'aria-label': 'Article' },
+                classes: { length: 1 },
+                ancestors: [null, 'bad', { tag: 'body', id: 42, role: 'main' }],
+                nthOfType: '2',
+                siblingCount: Number.POSITIVE_INFINITY,
+              },
+            },
+            label: 'bad',
+            createdAt: 1,
+          }],
+          exclude: [{
+            id: 'y',
+            locator: {
+              selector: '#article',
+              fingerprint: { tag: 'article', ancestors: [null], classes: { length: 1 } },
+            },
+            createdAt: 2,
+          }],
+          updatedAt: 10,
+        },
+      },
+    })
+
+    const rule = loadScopeRule('bad.example.com')
+    expect(rule.include).toHaveLength(1)
+    const fp = rule.include[0]!.locator.fingerprint
+    expect(fp.tag).toBe('article')
+    expect(fp.id).toBeUndefined()
+    expect(fp.testId).toBeUndefined()
+    expect(fp.attrs).toEqual({ 'aria-label': 'Article' })
+    expect(fp.classes).toBeUndefined()
+    expect(fp.ancestors).toEqual([{ tag: 'body', role: 'main' }])
+    expect(fp.nthOfType).toBeUndefined()
+    expect(fp.siblingCount).toBeUndefined()
+    expect(rule.include[0]!.locator.fallbacks).toEqual(['#other'])
+    expect(() => resolveScope(rule, document)).not.toThrow()
   })
 
   it('supports locator selectors for custom entries when saving and reloading', () => {

@@ -72,6 +72,109 @@ export function createScopeEntry(locator: ElementLocator, label?: string): Scope
   }
 }
 
+function sanitizeString(value: unknown, maxLength: number): string | undefined {
+  if (typeof value !== 'string' || !value) {
+    return undefined
+  }
+  return value.slice(0, maxLength)
+}
+
+function sanitizeStringArray(value: unknown, maxItems: number, maxLength: number): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  const result: string[] = []
+  for (const item of value) {
+    if (typeof item !== 'string' || !item || item.length > maxLength) {
+      continue
+    }
+    result.push(item)
+    if (result.length >= maxItems) {
+      break
+    }
+  }
+  return result.length > 0 ? result : undefined
+}
+
+function sanitizeFingerprint(raw: unknown): ElementLocator['fingerprint'] | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null
+  }
+  const source = raw as Record<string, unknown>
+  const tag = typeof source.tag === 'string' ? source.tag.trim() : ''
+  if (!tag) {
+    return null
+  }
+  const fingerprint: ElementLocator['fingerprint'] = { tag: tag.slice(0, 64) }
+
+  const id = sanitizeString(source.id, 128)
+  if (id) {
+    fingerprint.id = id
+  }
+  const testId = sanitizeString(source.testId, 256)
+  if (testId) {
+    fingerprint.testId = testId
+  }
+  if (source.attrs && typeof source.attrs === 'object' && !Array.isArray(source.attrs)) {
+    const attrs: Record<string, string> = {}
+    for (const [key, value] of Object.entries(source.attrs as Record<string, unknown>)) {
+      if (typeof value !== 'string' || !key || Object.keys(attrs).length >= 20) {
+        continue
+      }
+      attrs[key.slice(0, 64)] = value.slice(0, 256)
+    }
+    if (Object.keys(attrs).length > 0) {
+      fingerprint.attrs = attrs
+    }
+  }
+  const classes = sanitizeStringArray(source.classes, 50, 128)
+  if (classes) {
+    fingerprint.classes = classes
+  }
+  if (Array.isArray(source.ancestors)) {
+    const ancestors: NonNullable<ElementLocator['fingerprint']['ancestors']> = []
+    for (const item of source.ancestors) {
+      if (ancestors.length >= 10) {
+        break
+      }
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        continue
+      }
+      const value = item as Record<string, unknown>
+      const ancestorTag = typeof value.tag === 'string' ? value.tag.trim() : ''
+      if (!ancestorTag) {
+        continue
+      }
+      const ancestor: NonNullable<ElementLocator['fingerprint']['ancestors']>[number] = {
+        tag: ancestorTag.slice(0, 64),
+      }
+      const ancestorId = sanitizeString(value.id, 128)
+      if (ancestorId) {
+        ancestor.id = ancestorId
+      }
+      const ancestorTestId = sanitizeString(value.testId, 256)
+      if (ancestorTestId) {
+        ancestor.testId = ancestorTestId
+      }
+      const ancestorRole = sanitizeString(value.role, 64)
+      if (ancestorRole) {
+        ancestor.role = ancestorRole
+      }
+      ancestors.push(ancestor)
+    }
+    if (ancestors.length > 0) {
+      fingerprint.ancestors = ancestors
+    }
+  }
+  if (typeof source.nthOfType === 'number' && Number.isFinite(source.nthOfType) && source.nthOfType > 0) {
+    fingerprint.nthOfType = Math.floor(source.nthOfType)
+  }
+  if (typeof source.siblingCount === 'number' && Number.isFinite(source.siblingCount) && source.siblingCount > 0) {
+    fingerprint.siblingCount = Math.floor(source.siblingCount)
+  }
+  return fingerprint
+}
+
 function sanitizeEntry(raw: unknown): ScopeEntry | null {
   if (!raw || typeof raw !== 'object') {
     return null
@@ -84,26 +187,25 @@ function sanitizeEntry(raw: unknown): ScopeEntry | null {
     || typeof locator.selector !== 'string'
     || !locator.selector
     || locator.selector.length > 512
-    || !locator.fingerprint
-    || typeof locator.fingerprint !== 'object'
-    || typeof locator.fingerprint.tag !== 'string'
-    || !locator.fingerprint.tag
   ) {
     return null
   }
-  const fallbacks = Array.isArray(locator.fallbacks)
-    ? locator.fallbacks.filter((item): item is string => typeof item === 'string' && item.length > 0)
-    : undefined
+  const fingerprint = sanitizeFingerprint(locator.fingerprint)
+  if (!fingerprint) {
+    return null
+  }
+  const fallbacks = sanitizeStringArray(locator.fallbacks, 2, 512)
+  const textHint = sanitizeString(locator.textHint, 40)
   const safeLocator: ElementLocator = {
     selector: locator.selector,
-    fingerprint: locator.fingerprint,
-    ...(fallbacks && fallbacks.length > 0 ? { fallbacks } : {}),
-    ...(typeof locator.textHint === 'string' && locator.textHint ? { textHint: locator.textHint } : {}),
+    fingerprint,
+    ...(fallbacks ? { fallbacks } : {}),
+    ...(textHint ? { textHint } : {}),
   }
   return {
     id: typeof value.id === 'string' && value.id ? value.id : createId(),
     locator: safeLocator,
-    ...(typeof value.label === 'string' && value.label ? { label: value.label } : {}),
+    ...(typeof value.label === 'string' && value.label ? { label: value.label.slice(0, 200) } : {}),
     createdAt: typeof value.createdAt === 'number' && Number.isFinite(value.createdAt) ? value.createdAt : Date.now(),
   }
 }
@@ -180,26 +282,12 @@ export function normalizeScopeRule(rule: ScopeRule, doc?: Document): ScopeRule {
       .filter((entry): entry is ScopeEntry => entry !== null),
   )
 
-  const excludeSelectors = new Set(exclude.map(entry => entry.locator.selector))
-  include = include.filter(entry => !excludeSelectors.has(entry.locator.selector))
-
   if (doc) {
     include = normalizeWithDocument(include, doc)
     exclude = normalizeWithDocument(exclude, doc)
-    const excludeElements = exclude
-      .map(entry => resolveLocator(entry.locator, doc))
-      .filter((item): item is ResolvedLocator & { element: Element } => item.status === 'ok' && !!item.element)
-      .map(item => item.element)
-    include = include.filter((entry) => {
-      const result = resolveLocator(entry.locator, doc)
-      if (result.status !== 'ok' || !result.element) {
-        return true
-      }
-      return !excludeElements.includes(result.element)
-    })
   }
 
-  const mode: ScopeMode = source.mode === 'custom' && include.length > 0 ? 'custom' : 'all'
+  const mode: ScopeMode = source.mode === 'custom' ? 'custom' : 'all'
   return {
     schemaVersion: 1,
     key: typeof source.key === 'string' ? source.key : '',
@@ -269,31 +357,25 @@ export function mergeScopeEntries(
   doc: Document = document,
 ): ScopeRule {
   const normalized = normalizeScopeRule(rule, doc)
-  let include = [...normalized.include]
+  const include = [...normalized.include]
   let exclude = [...normalized.exclude]
   const incoming = entries
     .map(sanitizeEntry)
     .filter((entry): entry is ScopeEntry => entry !== null)
 
-  const existingSelectors = (list: ScopeEntry[]): Set<string> => new Set(list.map(entry => entry.locator.selector))
-  const removeSelectorMatches = (list: ScopeEntry[], selectors: Set<string>): ScopeEntry[] => {
-    return list.filter(entry => !selectors.has(entry.locator.selector))
-  }
-
   if (role === 'include') {
-    const excludeSelectors = existingSelectors(exclude)
-    const includeSelectors = existingSelectors(include)
+    const includeSelectors = new Set(include.map(entry => entry.locator.selector))
     const additions = incoming.filter((entry) => {
-      if (excludeSelectors.has(entry.locator.selector) || includeSelectors.has(entry.locator.selector)) {
+      if (includeSelectors.has(entry.locator.selector)) {
         return false
       }
       includeSelectors.add(entry.locator.selector)
       return true
     })
-    include = [...include, ...additions]
+    include.push(...additions)
   }
   else {
-    const excludeSelectors = existingSelectors(exclude)
+    const excludeSelectors = new Set(exclude.map(entry => entry.locator.selector))
     const additions = incoming.filter((entry) => {
       if (excludeSelectors.has(entry.locator.selector)) {
         return false
@@ -301,30 +383,13 @@ export function mergeScopeEntries(
       excludeSelectors.add(entry.locator.selector)
       return true
     })
-    const incomingSelectors = new Set(additions.map(entry => entry.locator.selector))
-    include = removeSelectorMatches(include, incomingSelectors)
-    if (additions.length > 0 && doc) {
-      const excludedElements = additions
-        .map(entry => resolveLocator(entry.locator, doc))
-        .filter((item): item is ResolvedLocator & { element: Element } => item.status === 'ok' && !!item.element)
-        .map(item => item.element)
-      if (excludedElements.length > 0) {
-        include = include.filter((entry) => {
-          const result = resolveLocator(entry.locator, doc)
-          if (result.status !== 'ok' || !result.element) {
-            return true
-          }
-          return !excludedElements.some(excluded => excluded === result.element || excluded.contains(result.element!))
-        })
-      }
-    }
     exclude = [...exclude, ...additions]
   }
 
   return normalizeScopeRule(
     {
       ...normalized,
-      mode: include.length > 0 ? 'custom' : 'all',
+      mode: include.length > 0 || normalized.mode === 'custom' ? 'custom' : 'all',
       include,
       exclude,
       updatedAt: Date.now(),

@@ -250,7 +250,7 @@ export function buildElementLabel(el: Element): string {
 }
 
 export function scoreFingerprint(el: Element, fingerprint: ElementFingerprint, textHint?: string): number {
-  if (el.tagName.toLowerCase() !== fingerprint.tag.toLowerCase()) {
+  if (!fingerprint || typeof fingerprint !== 'object' || typeof fingerprint.tag !== 'string' || el.tagName.toLowerCase() !== fingerprint.tag.toLowerCase()) {
     return 0
   }
   let total = 0.2
@@ -258,83 +258,94 @@ export function scoreFingerprint(el: Element, fingerprint: ElementFingerprint, t
 
   if (fingerprint.id !== undefined) {
     total += 0.25
-    if (el.id === fingerprint.id) {
+    if (typeof fingerprint.id === 'string' && el.id === fingerprint.id) {
       matched += 0.25
     }
   }
   if (fingerprint.testId !== undefined) {
     total += 0.2
-    if (getTestId(el)?.value === fingerprint.testId) {
+    if (typeof fingerprint.testId === 'string' && getTestId(el)?.value === fingerprint.testId) {
       matched += 0.2
     }
   }
-  if (fingerprint.attrs) {
+  if (fingerprint.attrs && typeof fingerprint.attrs === 'object' && !Array.isArray(fingerprint.attrs)) {
     for (const [name, value] of Object.entries(fingerprint.attrs)) {
+      if (typeof value !== 'string') {
+        continue
+      }
       total += 0.08
       if (el.getAttribute(name) === value) {
         matched += 0.08
       }
     }
   }
-  if (fingerprint.classes && fingerprint.classes.length > 0) {
-    total += 0.15
-    const current = new Set(stableClasses(el))
-    const expected = new Set(fingerprint.classes)
-    let intersection = 0
-    for (const name of expected) {
-      if (current.has(name)) {
-        intersection++
+  if (Array.isArray(fingerprint.classes)) {
+    const expectedValues = fingerprint.classes.filter((name): name is string => typeof name === 'string' && name.length > 0)
+    if (expectedValues.length > 0) {
+      total += 0.15
+      const current = new Set(stableClasses(el))
+      const expected = new Set(expectedValues)
+      let intersection = 0
+      for (const name of expected) {
+        if (current.has(name)) {
+          intersection++
+        }
       }
+      const union = new Set([...current, ...expected]).size
+      matched += 0.15 * (union > 0 ? intersection / union : 1)
     }
-    const union = new Set([...current, ...expected]).size
-    matched += 0.15 * (union > 0 ? intersection / union : 1)
   }
-  if (fingerprint.ancestors && fingerprint.ancestors.length > 0) {
-    total += 0.15
-    const currentAncestors: Element[] = []
-    let current = el.parentElement
-    while (current && current !== document.documentElement && currentAncestors.length < fingerprint.ancestors.length) {
-      currentAncestors.push(current)
-      current = current.parentElement
+  if (Array.isArray(fingerprint.ancestors)) {
+    const expectedAncestors = fingerprint.ancestors.filter((item): item is NonNullable<ElementFingerprint['ancestors']>[number] => {
+      return !!item && typeof item === 'object' && typeof item.tag === 'string'
+    })
+    if (expectedAncestors.length > 0) {
+      total += 0.15
+      const currentAncestors: Element[] = []
+      let current = el.parentElement
+      while (current && current !== document.documentElement && currentAncestors.length < expectedAncestors.length) {
+        currentAncestors.push(current)
+        current = current.parentElement
+      }
+      let ancestorScore = 0
+      for (let i = 0; i < expectedAncestors.length; i++) {
+        const expected = expectedAncestors[i]!
+        const actual = currentAncestors[i]
+        if (!actual || actual.tagName.toLowerCase() !== expected.tag) {
+          continue
+        }
+        let parts = 1
+        let hits = 1
+        if (typeof expected.id === 'string') {
+          parts += 1
+          if (actual.id === expected.id) {
+            hits += 1
+          }
+        }
+        if (typeof expected.testId === 'string') {
+          parts += 1
+          if (getTestId(actual)?.value === expected.testId) {
+            hits += 1
+          }
+        }
+        if (typeof expected.role === 'string') {
+          parts += 1
+          if (actual.getAttribute('role') === expected.role) {
+            hits += 1
+          }
+        }
+        ancestorScore += hits / parts
+      }
+      matched += 0.15 * (ancestorScore / expectedAncestors.length)
     }
-    let ancestorScore = 0
-    for (let i = 0; i < fingerprint.ancestors.length; i++) {
-      const expected = fingerprint.ancestors[i]!
-      const actual = currentAncestors[i]
-      if (!actual || actual.tagName.toLowerCase() !== expected.tag) {
-        continue
-      }
-      let parts = 1
-      let hits = 1
-      if (expected.id !== undefined) {
-        parts += 1
-        if (actual.id === expected.id) {
-          hits += 1
-        }
-      }
-      if (expected.testId !== undefined) {
-        parts += 1
-        if (getTestId(actual)?.value === expected.testId) {
-          hits += 1
-        }
-      }
-      if (expected.role !== undefined) {
-        parts += 1
-        if (actual.getAttribute('role') === expected.role) {
-          hits += 1
-        }
-      }
-      ancestorScore += hits / parts
-    }
-    matched += 0.15 * (ancestorScore / fingerprint.ancestors.length)
   }
-  if (fingerprint.nthOfType !== undefined) {
+  if (typeof fingerprint.nthOfType === 'number' && Number.isFinite(fingerprint.nthOfType)) {
     total += 0.04
     if (nthOfType(el) === fingerprint.nthOfType) {
       matched += 0.04
     }
   }
-  if (textHint !== undefined) {
+  if (typeof textHint === 'string') {
     total += 0.08
     if (normalizeText(el.textContent) === textHint) {
       matched += 0.08
@@ -518,7 +529,6 @@ export function buildLocator(el: Element, doc: Document = el.ownerDocument ?? do
 export function resolveLocator(locator: ElementLocator, doc: Document = document): ResolvedLocator {
   const selectors = [locator.selector, ...(locator.fallbacks ?? [])].filter(Boolean)
   let weak: ResolvedLocator | null = null
-  let sawAmbiguous = false
   let anyQuerySucceeded = false
 
   for (const selector of selectors) {
@@ -534,8 +544,7 @@ export function resolveLocator(locator: ElementLocator, doc: Document = document
       continue
     }
     if (nodes.length > 1) {
-      sawAmbiguous = true
-      continue
+      return { status: 'ambiguous' }
     }
     const element = nodes[0]!
     const score = scoreFingerprint(element, locator.fingerprint, locator.textHint)
@@ -549,9 +558,6 @@ export function resolveLocator(locator: ElementLocator, doc: Document = document
 
   if (weak) {
     return weak
-  }
-  if (sawAmbiguous) {
-    return { status: 'ambiguous' }
   }
   if (!anyQuerySucceeded) {
     return { status: 'invalid-selector' }
