@@ -33,10 +33,6 @@ export class ScopeInspector {
   private host: HTMLElement | null = null
   private shadow: ShadowRoot | null = null
   private toolbarEl: HTMLElement | null = null
-  private floatingBarEl: HTMLElement | null = null
-  private barCrumbs: HTMLElement | null = null
-  private barIncludeBtn: HTMLButtonElement | null = null
-  private barExcludeBtn: HTMLButtonElement | null = null
   private highlight: HTMLElement | null = null
   private highlightTag: HTMLElement | null = null
   private selectedLayer: HTMLElement | null = null
@@ -45,7 +41,6 @@ export class ScopeInspector {
   private countPill: HTMLElement | null = null
   private confirmBtn: HTMLButtonElement | null = null
   private pending: PendingEntry[] = []
-  private activeId: string | null = null
   private nextId = 1
   private hovered: Element | null = null
   private pointer: { x: number, y: number } | null = null
@@ -118,39 +113,12 @@ export class ScopeInspector {
     notice.append(icon('alertTriangle'), noticeText)
     toolbar.append(toolbarTop, notice)
 
-    const floatingBar = document.createElement('div')
-    floatingBar.className = 'cti-floating-bar cti-hidden'
-    const barCrumbs = document.createElement('div')
-    barCrumbs.className = 'cti-breadcrumb'
-    const barActions = document.createElement('div')
-    barActions.className = 'cti-bar-actions'
-    const includeBtn = document.createElement('button')
-    includeBtn.type = 'button'
-    includeBtn.className = 'cti-role-toggle is-include cti-bar-include'
-    includeBtn.textContent = t('scope_inspector_include')
-    const excludeBtn = document.createElement('button')
-    excludeBtn.type = 'button'
-    excludeBtn.className = 'cti-role-toggle cti-bar-exclude'
-    excludeBtn.textContent = t('scope_inspector_exclude')
-    const removeBtn = document.createElement('button')
-    removeBtn.type = 'button'
-    removeBtn.className = 'cti-remove cti-bar-remove'
-    removeBtn.title = t('scope_inspector_remove')
-    removeBtn.setAttribute('aria-label', t('scope_inspector_remove'))
-    removeBtn.appendChild(icon('close'))
-    barActions.append(includeBtn, excludeBtn, removeBtn)
-    floatingBar.append(barCrumbs, barActions)
-
-    shadow.append(selectedLayer, highlight, toolbar, floatingBar)
+    shadow.append(selectedLayer, highlight, toolbar)
     document.documentElement.appendChild(host)
 
     this.host = host
     this.shadow = shadow
     this.toolbarEl = toolbar
-    this.floatingBarEl = floatingBar
-    this.barCrumbs = barCrumbs
-    this.barIncludeBtn = includeBtn
-    this.barExcludeBtn = excludeBtn
     this.highlight = highlight
     this.highlightTag = highlightTag
     this.selectedLayer = selectedLayer
@@ -162,9 +130,6 @@ export class ScopeInspector {
 
     cancelBtn.addEventListener('click', () => this.cancel())
     confirmBtn.addEventListener('click', () => this.confirm())
-    includeBtn.addEventListener('click', () => this.setActiveRole('include'))
-    excludeBtn.addEventListener('click', () => this.setActiveRole('exclude'))
-    removeBtn.addEventListener('click', () => this.removeActive())
     for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click', 'contextmenu']) {
       shadow.addEventListener(type, this.stopShadowEvent)
     }
@@ -209,10 +174,6 @@ export class ScopeInspector {
     this.host = null
     this.shadow = null
     this.toolbarEl = null
-    this.floatingBarEl = null
-    this.barCrumbs = null
-    this.barIncludeBtn = null
-    this.barExcludeBtn = null
     this.highlight = null
     this.highlightTag = null
     this.selectedLayer = null
@@ -221,7 +182,6 @@ export class ScopeInspector {
     this.countPill = null
     this.confirmBtn = null
     this.pending = []
-    this.activeId = null
     this.hovered = null
     this.pointer = null
     this._active = false
@@ -232,11 +192,11 @@ export class ScopeInspector {
   }
 
   private isUiControlEvent(event: Event): boolean {
-    if (!this.toolbarEl || !this.floatingBarEl || !this.selectedLayer) {
+    if (!this.toolbarEl || !this.selectedLayer) {
       return false
     }
     const path = event.composedPath()
-    return path.includes(this.toolbarEl) || path.includes(this.floatingBarEl) || path.includes(this.selectedLayer)
+    return path.includes(this.toolbarEl) || path.includes(this.selectedLayer)
   }
 
   private isOwnElement(el: Element): boolean {
@@ -284,7 +244,6 @@ export class ScopeInspector {
     const target = this.resolveTargetAt(this.pointer.x, this.pointer.y)
     this.setHovered(target)
     this.renderSelectedBoxes()
-    this.renderFloatingBar()
   }
 
   private setHovered(el: Element | null): void {
@@ -326,112 +285,45 @@ export class ScopeInspector {
       box.className = 'cti-selected-box'
       box.dataset.role = entry.role
       box.dataset.entryId = entry.id
-      if (entry.id === this.activeId) {
-        box.classList.add('is-active')
-      }
       box.style.left = `${rect.left}px`
       box.style.top = `${rect.top}px`
       box.style.width = `${rect.width}px`
       box.style.height = `${rect.height}px`
-      const tag = document.createElement('button')
-      tag.type = 'button'
-      tag.className = 'cti-selected-tag'
-      const roleLabel = t(entry.role === 'include' ? 'scope_inspector_include' : 'scope_inspector_exclude')
-      tag.textContent = `${roleLabel} · ${element.tagName.toLowerCase()}`
-      tag.addEventListener('click', () => {
-        this.activate(entry.id)
+
+      const actions = document.createElement('div')
+      actions.className = 'cti-box-actions'
+      const includeBtn = document.createElement('button')
+      includeBtn.type = 'button'
+      includeBtn.className = `cti-role-toggle cti-box-include${entry.role === 'include' ? ' is-include is-active' : ''}`
+      includeBtn.textContent = t('scope_inspector_include')
+      includeBtn.setAttribute('aria-pressed', String(entry.role === 'include'))
+      includeBtn.addEventListener('click', (event) => {
+        event.stopPropagation()
+        this.setEntryRole(entry, 'include')
       })
-      box.appendChild(tag)
+      const excludeBtn = document.createElement('button')
+      excludeBtn.type = 'button'
+      excludeBtn.className = `cti-role-toggle cti-box-exclude${entry.role === 'exclude' ? ' is-exclude is-active' : ''}`
+      excludeBtn.textContent = t('scope_inspector_exclude')
+      excludeBtn.setAttribute('aria-pressed', String(entry.role === 'exclude'))
+      excludeBtn.addEventListener('click', (event) => {
+        event.stopPropagation()
+        this.setEntryRole(entry, 'exclude')
+      })
+      const removeBtn = document.createElement('button')
+      removeBtn.type = 'button'
+      removeBtn.className = 'cti-remove cti-box-remove'
+      removeBtn.title = t('scope_inspector_remove')
+      removeBtn.setAttribute('aria-label', t('scope_inspector_remove'))
+      removeBtn.appendChild(icon('close'))
+      removeBtn.addEventListener('click', (event) => {
+        event.stopPropagation()
+        this.removeEntry(entry.id)
+      })
+      actions.append(includeBtn, excludeBtn, removeBtn)
+      box.appendChild(actions)
       layer.appendChild(box)
     }
-  }
-
-  private getActive(): PendingEntry | null {
-    if (!this.activeId) {
-      return null
-    }
-    return this.pending.find(entry => entry.id === this.activeId) ?? null
-  }
-
-  private activate(id: string): void {
-    if (!this.pending.some(entry => entry.id === id)) {
-      return
-    }
-    this.activeId = id
-    this.render()
-  }
-
-  private renderFloatingBar(): void {
-    const bar = this.floatingBarEl
-    if (!bar) {
-      return
-    }
-    const active = this.getActive()
-    if (!active) {
-      bar.classList.add('cti-hidden')
-      return
-    }
-    const element = active.pick.element
-    const rect = element.getBoundingClientRect()
-    if (rect.width === 0 && rect.height === 0) {
-      bar.classList.add('cti-hidden')
-      return
-    }
-    this.renderBreadcrumb(element)
-    if (this.barIncludeBtn) {
-      this.barIncludeBtn.className = `cti-role-toggle cti-bar-include${active.role === 'include' ? ' is-include is-active' : ''}`
-      this.barIncludeBtn.setAttribute('aria-pressed', String(active.role === 'include'))
-    }
-    if (this.barExcludeBtn) {
-      this.barExcludeBtn.className = `cti-role-toggle cti-bar-exclude${active.role === 'exclude' ? ' is-exclude is-active' : ''}`
-      this.barExcludeBtn.setAttribute('aria-pressed', String(active.role === 'exclude'))
-    }
-    bar.classList.remove('cti-hidden')
-    bar.style.visibility = 'hidden'
-    bar.style.left = '0px'
-    bar.style.top = '0px'
-    const barRect = bar.getBoundingClientRect()
-    const width = barRect.width || 320
-    const height = barRect.height || 40
-    const left = Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - width - 12))
-    let top = rect.top - height - 10
-    if (top < 12) {
-      top = Math.min(window.innerHeight - height - 12, rect.bottom + 10)
-    }
-    bar.style.left = `${left}px`
-    bar.style.top = `${Math.max(12, top)}px`
-    bar.style.visibility = 'visible'
-  }
-
-  private renderBreadcrumb(el: Element): void {
-    const container = this.barCrumbs
-    if (!container) {
-      return
-    }
-    container.replaceChildren()
-    const chain: Element[] = []
-    let current: Element | null = el
-    while (current && current !== document.documentElement) {
-      chain.unshift(current)
-      current = current.parentElement
-    }
-    const visible = chain.slice(-6)
-    visible.forEach((node, index) => {
-      if (index > 0) {
-        const sep = document.createElement('span')
-        sep.className = 'cti-crumb-sep'
-        sep.textContent = '›'
-        container.appendChild(sep)
-      }
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = `cti-crumb${node === el ? ' is-active' : ''}`
-      button.textContent = buildElementLabel(node)
-      button.addEventListener('click', () => {
-        this.replaceActiveWith(node)
-      })
-      container.appendChild(button)
-    })
   }
 
   private render(): void {
@@ -446,7 +338,6 @@ export class ScopeInspector {
         : t('scope_inspector_confirm')
     }
     this.renderSelectedBoxes()
-    this.renderFloatingBar()
   }
 
   private showTransientHint(text: string): void {
@@ -484,7 +375,6 @@ export class ScopeInspector {
     }
     const existing = this.pending.find(entry => entry.rawElement === raw || entry.pick.element === raw)
     if (existing) {
-      this.activate(existing.id)
       return
     }
     const pick = this.makePick(raw, 'include')
@@ -495,61 +385,31 @@ export class ScopeInspector {
     if (raw.shadowRoot) {
       this.showTransientHint(t('scope_inspector_shadow'))
     }
-    const entry: PendingEntry = {
+    this.pending.push({
       id: `pick-${this.nextId++}`,
       rawElement: raw,
       role: 'include',
       pick,
-    }
-    this.pending.push(entry)
-    this.activeId = entry.id
+    })
     this.render()
   }
 
-  private replaceActiveWith(raw: Element): void {
-    const active = this.getActive()
-    if (!active) {
+  private setEntryRole(entry: PendingEntry, role: 'include' | 'exclude'): void {
+    if (entry.role === role) {
       return
     }
-    const nextPick = this.makePick(raw, active.role)
+    const nextPick = this.makePick(entry.rawElement, role)
     if (!nextPick) {
       this.showTransientHint(t('scope_inspector_unlocatable'))
       return
     }
-    const duplicate = this.pending.find(entry => entry.id !== active.id && entry.pick.element === nextPick.element)
-    if (duplicate) {
-      this.pending = this.pending.filter(entry => entry.id !== active.id)
-      this.activeId = duplicate.id
-      this.render()
-      return
-    }
-    active.rawElement = raw
-    active.pick = nextPick
+    entry.role = role
+    entry.pick = nextPick
     this.render()
   }
 
-  private setActiveRole(role: 'include' | 'exclude'): void {
-    const active = this.getActive()
-    if (!active || active.role === role) {
-      return
-    }
-    const nextPick = this.makePick(active.rawElement, role)
-    if (!nextPick) {
-      this.showTransientHint(t('scope_inspector_unlocatable'))
-      return
-    }
-    active.role = role
-    active.pick = nextPick
-    this.render()
-  }
-
-  private removeActive(): void {
-    const active = this.getActive()
-    if (!active) {
-      return
-    }
-    this.pending = this.pending.filter(entry => entry.id !== active.id)
-    this.activeId = this.pending.at(-1)?.id ?? null
+  private removeEntry(id: string): void {
+    this.pending = this.pending.filter(entry => entry.id !== id)
     this.render()
   }
 
@@ -624,7 +484,6 @@ export class ScopeInspector {
       this.setHovered(this.hovered)
     }
     this.renderSelectedBoxes()
-    this.renderFloatingBar()
     if (this.pointer) {
       this.scheduleFrame()
     }

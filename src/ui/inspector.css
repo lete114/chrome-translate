@@ -163,38 +163,33 @@
   background: var(--ct-scope-exclude-fill);
 }
 
-.cti-selected-tag {
-  all: unset;
-  cursor: pointer;
-  pointer-events: auto;
-  position: absolute;
-  top: -11px;
-  left: 10px;
-  padding: 1px 6px;
-  border-radius: 5px;
-  font-family: var(--ct-font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 16px;
-  color: #ffffff;
-  white-space: nowrap;
-}
-
-.cti-selected-tag:focus-visible {
-  outline: 2px solid var(--ct-accent-brand);
-  outline-offset: 2px;
-}
-
-.cti-selected-box[data-role="include"] .cti-selected-tag {
-  background: var(--ct-scope-include-border);
-}
-
-.cti-selected-box[data-role="exclude"] .cti-selected-tag {
-  background: var(--ct-scope-exclude-border);
-}
-
 .cti-selected-box.is-active {
   box-shadow: 0 0 0 3px var(--ct-focus-ring);
+}
+
+.cti-box-actions {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ct-bg-surface) 90%, transparent);
+  border: 1px solid var(--ct-border-default);
+  box-shadow: var(--ct-shadow-sm);
+  pointer-events: auto;
+  cursor: default;
+}
+
+.cti-box-actions .cti-role-toggle,
+.cti-box-actions .cti-remove {
+  height: 20px;
+}
+
+.cti-box-actions .cti-remove {
+  width: 20px;
 }
 
 .cti-highlight {
