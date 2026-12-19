@@ -169,7 +169,7 @@
 
 .cti-box-actions {
   position: absolute;
-  top: -13px;
+  top: -16px;
   right: 10px;
   display: flex;
   align-items: center;
@@ -183,9 +183,9 @@
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border-radius: 6px;
-  background: var(--ct-bg-subtle);
-  border: 1px solid var(--ct-border-subtle);
+  border-radius: 8px;
+  background: var(--ct-bg-surface);
+  border: 1px solid var(--ct-border-default);
   box-shadow: var(--ct-shadow-sm);
 }
 
@@ -195,29 +195,43 @@
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  height: 20px;
-  padding: 0 6px;
-  border: none;
-  border-radius: 4px;
+  justify-content: center;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   background: transparent;
   color: var(--ct-text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
   transition: background var(--ct-duration-fast) var(--ct-ease-standard),
               color var(--ct-duration-fast) var(--ct-ease-standard),
+              border-color var(--ct-duration-fast) var(--ct-ease-standard),
               box-shadow var(--ct-duration-fast) var(--ct-ease-standard);
 }
 
 .cti-seg-btn:hover:not([aria-checked="true"]) {
+  background: var(--ct-bg-muted);
   color: var(--ct-text-primary);
 }
 
 .cti-seg-btn[aria-checked="true"] {
-  background: var(--ct-bg-surface);
-  color: var(--ct-text-primary);
+  font-weight: 600;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.cti-box-include[aria-checked="true"] {
+  background: var(--ct-scope-include-badge-bg);
+  border-color: color-mix(in srgb, var(--ct-scope-include-border) 35%, transparent);
+  color: var(--ct-scope-include-badge-text);
+}
+
+.cti-box-exclude[aria-checked="true"] {
+  background: var(--ct-scope-exclude-badge-bg);
+  border-color: color-mix(in srgb, var(--ct-scope-exclude-border) 35%, transparent);
+  color: var(--ct-scope-exclude-badge-text);
 }
 
 .cti-seg-btn:focus-visible {
@@ -226,11 +240,11 @@
 }
 
 .cti-box-actions .cti-box-remove {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   background: var(--ct-bg-surface);
-  border: 1px solid var(--ct-border-subtle);
-  border-radius: 6px;
+  border: 1px solid var(--ct-border-default);
+  border-radius: 8px;
   box-shadow: var(--ct-shadow-sm);
 }
 
