@@ -191,6 +191,38 @@ describe('scope rule', () => {
     expect(rule.exclude).toHaveLength(1)
   })
 
+  it('treats missing selectors from another path as absent instead of invalid', () => {
+    document.body.innerHTML = '<article id="a"><p>Text</p></article>'
+    const otherPath = `${location.pathname}/other`
+    const missingOther = createScopeEntry({ selector: '.missing', fingerprint: { tag: 'p' } }, 'missing', otherPath)
+    const rule = {
+      ...createEmptyScopeRule('example.com'),
+      mode: 'custom' as const,
+      include: [missingOther],
+    }
+    const scope = resolveScope(rule, document)
+    expect(scope.status).toBe('absent')
+    expect(scope.entries.include[0]?.status).toBe('absent')
+    expect(scope.includeElements).toEqual([])
+    expect(isElementInScope(document.querySelector('#a')!, scope)).toBe(false)
+    expect(normalizeScopeRule(rule, document).include[0]?.sourcePath).toBe(otherPath)
+  })
+
+  it('still uses selectors from another path when they resolve on the current page', () => {
+    document.body.innerHTML = '<article id="a"><p>Text</p></article>'
+    const otherPath = `${location.pathname}/other`
+    const article = createScopeEntry(buildLocator(document.querySelector('#a')!)!, 'article', otherPath)
+    const rule = {
+      ...createEmptyScopeRule('example.com'),
+      mode: 'custom' as const,
+      include: [article],
+    }
+    const scope = resolveScope(rule, document)
+    expect(scope.status).toBe('ok')
+    expect(scope.entries.include[0]?.status).toBe('ok')
+    expect(scope.includeElements).toEqual([document.querySelector('#a')])
+  })
+
   it('detects empty rules and evaluates include/exclude membership', () => {
     document.body.innerHTML = '<article id="a"><p id="ap">A</p><div class="ad">Ad</div></article><aside id="b"><p>B</p></aside>'
     const empty = createEmptyScopeRule('example.com')

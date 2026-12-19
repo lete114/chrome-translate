@@ -1499,7 +1499,7 @@ export class AppView {
     for (const item of [...(scope.resolved?.entries.include ?? []), ...(scope.resolved?.entries.exclude ?? [])]) {
       resolvedStatus.set(item.entry.id, item.status)
     }
-    const invalidStatuses = [...resolvedStatus.values()].filter(status => status !== 'ok')
+    const invalidStatuses = [...resolvedStatus.values()].filter(status => status !== 'ok' && status !== 'absent')
     const hasInvalid = invalidStatuses.length > 0
     setHidden(tr.scopeWarning, !hasInvalid)
     tr.scopeWarningText.textContent = hasInvalid ? t('scope_warning_invalid', { n: invalidStatuses.length }) : ''
@@ -1524,7 +1524,7 @@ export class AppView {
       else {
         const addItem = (role: 'include' | 'exclude', entry: typeof scopeRule.include[number]): void => {
           const status = resolvedStatus.get(entry.id)
-          const invalid = !!status && status !== 'ok'
+          const invalid = !!status && status !== 'ok' && status !== 'absent'
           const item = h('div', {
             'class': `ct-scope-row${invalid ? ' is-invalid' : ''}`,
             'data-entry-id': entry.id,

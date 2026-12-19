@@ -2,6 +2,7 @@ import type { Config } from '../../src/ui/config'
 import type { AppController } from '../../src/ui/controller'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cdp } from 'vitest/browser'
+import { createEmptyScopeRule, createScopeEntry } from '../../src/core/scope/rule'
 import { buildLocator } from '../../src/core/scope/selector'
 import { getCurrentScopeKey, loadScopeRule, loadScopeRuleStore } from '../../src/core/scope/store'
 import { isTopFrame } from '../../src/ui/frame'
@@ -192,6 +193,65 @@ describe('controller scope inspector integration', () => {
     expect(controller.state.scope.rule.exclude).toHaveLength(1)
     expect(loadScopeRule(key).mode).toBe('all')
     expect(loadScopeRule(key).exclude).toHaveLength(1)
+  })
+
+  it('preloads valid saved selections, warns about same-path invalid entries and preserves other-path entries', async () => {
+    const { controller } = await setup()
+    const key = getCurrentScopeKey()
+    const otherPath = `${location.pathname}/other`
+    const absent = createScopeEntry({ selector: '.other-page', fingerprint: { tag: 'p' } }, 'other page', otherPath)
+    const invalid = createScopeEntry({ selector: '.missing-here', fingerprint: { tag: 'p' } }, 'missing here')
+    const rule = {
+      ...createEmptyScopeRule(key),
+      mode: 'custom' as const,
+      include: [
+        createScopeEntry(locatorFor('#scope-a'), 'Article'),
+        invalid,
+        absent,
+      ],
+      exclude: [createScopeEntry(locatorFor('#scope-b'), 'Sidebar')],
+    }
+    controller.applyScopeRule(rule, false)
+    controller.enterScopeInspector()
+    await wait(20)
+
+    const shadow = document.querySelector('chrome-translate-inspector')!.shadowRoot!
+    const boxes = [...shadow.querySelectorAll<HTMLElement>('.cti-selected-box')]
+    expect(boxes).toHaveLength(2)
+    expect(boxes.map(box => box.dataset.role)).toEqual(['include', 'exclude'])
+    expect(shadow.querySelector('.cti-count-pill')?.textContent).toBe('2')
+    expect(shadow.querySelector('.cti-notice')?.classList.contains('cti-hidden')).toBe(false)
+    expect(shadow.querySelector('.cti-notice')?.textContent).toContain('1')
+
+    ;(shadow.querySelector('.cti-confirm') as HTMLButtonElement).click()
+    await wait(30)
+
+    const stored = loadScopeRule(key)
+    expect(stored.mode).toBe('custom')
+    expect(stored.include).toHaveLength(2)
+    expect(stored.include.some(entry => entry.id === invalid.id)).toBe(false)
+    expect(stored.include.some(entry => entry.id === absent.id && entry.sourcePath === otherPath)).toBe(true)
+    expect(stored.exclude).toHaveLength(1)
+  })
+
+  it('keeps the saved rule unchanged when cancelling the preloaded inspector', async () => {
+    const { controller } = await setup()
+    const key = getCurrentScopeKey()
+    const invalid = createScopeEntry({ selector: '.missing-here', fingerprint: { tag: 'p' } }, 'missing here')
+    const rule = {
+      ...createEmptyScopeRule(key),
+      mode: 'custom' as const,
+      include: [createScopeEntry(locatorFor('#scope-a'), 'Article'), invalid],
+    }
+    controller.applyScopeRule(rule, false)
+    controller.enterScopeInspector()
+    await wait(20)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await wait(30)
+
+    const stored = loadScopeRule(key)
+    expect(stored.include).toHaveLength(2)
+    expect(stored.include.some(entry => entry.id === invalid.id)).toBe(true)
   })
 
   it('completes a full visual pick through the inspector overlay and persists it', async () => {

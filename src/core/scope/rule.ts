@@ -7,6 +7,7 @@ export interface ScopeEntry {
   id: string
   locator: ElementLocator
   label?: string
+  sourcePath?: string
   createdAt: number
 }
 
@@ -19,9 +20,11 @@ export interface ScopeRule {
   updatedAt: number
 }
 
+export type ResolvedEntryStatus = LocatorStatus | 'absent'
+
 export interface ResolvedEntry {
   entry: ScopeEntry
-  status: LocatorStatus
+  status: ResolvedEntryStatus
   element?: Element
   score?: number
 }
@@ -34,7 +37,7 @@ export interface ResolvedScope {
     include: ResolvedEntry[]
     exclude: ResolvedEntry[]
   }
-  status: 'ok' | 'partial' | 'lost'
+  status: 'ok' | 'partial' | 'lost' | 'absent'
   ruleUpdatedAt: number
 }
 
@@ -63,11 +66,13 @@ export function isScopeRuleEmpty(rule: ScopeRule): boolean {
   return rule.mode === 'all' && rule.include.length === 0 && rule.exclude.length === 0
 }
 
-export function createScopeEntry(locator: ElementLocator, label?: string): ScopeEntry {
+export function createScopeEntry(locator: ElementLocator, label?: string, sourcePath?: string): ScopeEntry {
+  const path = sourcePath ?? (typeof document !== 'undefined' ? currentPathOf(document) : undefined)
   return {
     id: createId(),
     locator,
     ...(label ? { label } : {}),
+    ...(path ? { sourcePath: path } : {}),
     createdAt: Date.now(),
   }
 }
@@ -206,6 +211,7 @@ function sanitizeEntry(raw: unknown): ScopeEntry | null {
     id: typeof value.id === 'string' && value.id ? value.id : createId(),
     locator: safeLocator,
     ...(typeof value.label === 'string' && value.label ? { label: value.label.slice(0, 200) } : {}),
+    ...(typeof value.sourcePath === 'string' && value.sourcePath ? { sourcePath: value.sourcePath.slice(0, 512) } : {}),
     createdAt: typeof value.createdAt === 'number' && Number.isFinite(value.createdAt) ? value.createdAt : Date.now(),
   }
 }
@@ -225,8 +231,19 @@ function dedupeEntries(entries: ScopeEntry[]): ScopeEntry[] {
   return result
 }
 
-function resolveEntry(entry: ScopeEntry, doc: Document): ResolvedEntry {
+function currentPathOf(doc: Document): string {
+  const view = doc.defaultView
+  if (view?.location?.pathname) {
+    return view.location.pathname
+  }
+  return typeof location !== 'undefined' ? location.pathname : ''
+}
+
+function resolveEntry(entry: ScopeEntry, doc: Document, currentPath: string): ResolvedEntry {
   const resolved: ResolvedLocator = resolveLocator(entry.locator, doc)
+  if (resolved.status !== 'ok' && entry.sourcePath && entry.sourcePath !== currentPath) {
+    return { entry, status: 'absent' }
+  }
   return {
     entry,
     status: resolved.status,
@@ -256,7 +273,7 @@ function keepOutermost(resolved: ResolvedEntry[]): ResolvedEntry[] {
 }
 
 function normalizeWithDocument(entries: ScopeEntry[], doc: Document): ScopeEntry[] {
-  const resolved = entries.map(entry => ({ entry, ...resolveLocator(entry.locator, doc) }))
+  const resolved: ResolvedEntry[] = entries.map(entry => ({ entry, ...resolveLocator(entry.locator, doc) }))
   const valid = resolved.filter((item): item is ResolvedEntry & { element: Element } => item.status === 'ok' && !!item.element)
   const outermost = keepOutermost(valid)
   const keep = new Set(outermost.map(item => item.entry.id))
@@ -302,10 +319,11 @@ export function normalizeScopeRule(rule: ScopeRule, doc?: Document): ScopeRule {
 
 export function resolveScope(rule: ScopeRule, doc: Document = document): ResolvedScope {
   const normalized = normalizeScopeRule(rule)
+  const currentPath = currentPathOf(doc)
   const mode = normalized.mode
   const includeEntries = mode === 'custom' ? normalized.include : []
-  const includeResults = includeEntries.map(entry => resolveEntry(entry, doc))
-  const excludeResults = normalized.exclude.map(entry => resolveEntry(entry, doc))
+  const includeResults = includeEntries.map(entry => resolveEntry(entry, doc, currentPath))
+  const excludeResults = normalized.exclude.map(entry => resolveEntry(entry, doc, currentPath))
 
   const includeValid = keepOutermost(includeResults.filter(item => item.status === 'ok' && item.element))
   const excludeValid = keepOutermost(excludeResults.filter(item => item.status === 'ok' && item.element))
@@ -313,17 +331,19 @@ export function resolveScope(rule: ScopeRule, doc: Document = document): Resolve
   const includeElements = includeValid
     .map(item => item.element!)
     .filter(element => !excludeElements.includes(element))
+  const isInvalid = (item: ResolvedEntry): boolean => item.status !== 'ok' && item.status !== 'absent'
 
   let status: ResolvedScope['status'] = 'ok'
   if (mode === 'custom') {
     if (includeElements.length === 0) {
-      status = 'lost'
+      const allAbsent = includeResults.length > 0 && includeResults.every(item => item.status === 'absent')
+      status = allAbsent ? 'absent' : 'lost'
     }
-    else if (includeResults.some(item => item.status !== 'ok') || excludeResults.some(item => item.status !== 'ok')) {
+    else if (includeResults.some(isInvalid) || excludeResults.some(isInvalid)) {
       status = 'partial'
     }
   }
-  else if (excludeResults.some(item => item.status !== 'ok')) {
+  else if (excludeResults.some(isInvalid)) {
     status = 'partial'
   }
 

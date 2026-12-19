@@ -1,6 +1,6 @@
 import type { DownloadTask } from '../core/downloads'
 import type { ChromeAvailability } from '../core/provider/chrome'
-import type { ResolvedScope, ScopeRule } from '../core/scope/rule'
+import type { ResolvedScope, ScopeEntry, ScopeRule } from '../core/scope/rule'
 import type { ElementLocator } from '../core/scope/selector'
 import type { ITranslateOptions } from '../core/translator'
 import type { LFUCache } from '../utils/LFUCache'
@@ -13,7 +13,7 @@ import { downloadManager, requiredPackLanguages } from '../core/downloads'
 import { LANGUAGE_PACK_CODES } from '../core/languagePacks'
 import { ChromeTranslator } from '../core/provider/chrome'
 import { OpenAITranslator } from '../core/provider/openai'
-import { createEmptyScopeRule, createScopeEntry, mergeScopeEntries, normalizeScopeRule, removeScopeEntry, resolveScope } from '../core/scope/rule'
+import { createEmptyScopeRule, createScopeEntry, normalizeScopeRule, removeScopeEntry, resolveScope } from '../core/scope/rule'
 import { deleteScopeRule, getCurrentScopeKey, loadScopeRule, saveScopeRule } from '../core/scope/store'
 import { normalizeLanguageTag } from '../core/translator'
 import { useTranslate } from '../hooks/useTranslate'
@@ -125,6 +125,7 @@ export class AppController {
   private openaiProvider = new OpenAITranslator()
   private renderer?: Awaited<ReturnType<typeof useTranslate>>
   private scopeInspector?: ScopeInspector
+  private scopePreservedEntries: Array<{ role: 'include' | 'exclude', entry: ScopeEntry }> = []
   private listeners = new Set<() => void>()
   private toastTimer?: ReturnType<typeof setTimeout>
   private selectionTimer?: ReturnType<typeof setTimeout>
@@ -337,6 +338,7 @@ export class AppController {
 
   destroy(): void {
     this.destroyed = true
+    this.scopePreservedEntries = []
     this.scopeInspector?.stop()
     this.scopeInspector = undefined
     this.unsubscribeDownloads?.()
@@ -523,6 +525,13 @@ export class AppController {
       this.handleLostScope()
       return
     }
+    if (resolved.status === 'absent') {
+      this.state.ball.translated = false
+      this.state.ball.busy = false
+      logger.info('No saved translation scope matches the current page path')
+      this.notify()
+      return
+    }
     if (resolved.status === 'partial') {
       this.showToast(t('scope_partial'))
     }
@@ -648,15 +657,22 @@ export class AppController {
 
   confirmInspectorSelection(picks: Array<{ locator: ElementLocator, label?: string, role: 'include' | 'exclude' }>): void {
     const key = this.state.scope.key || getCurrentScopeKey()
-    let rule = normalizeScopeRule({ ...this.state.scope.rule, key }, document)
+    const current = normalizeScopeRule({ ...this.state.scope.rule, key }, document)
     const includeEntries = picks.filter(pick => pick.role === 'include').map(pick => createScopeEntry(pick.locator, pick.label))
     const excludeEntries = picks.filter(pick => pick.role === 'exclude').map(pick => createScopeEntry(pick.locator, pick.label))
-    if (includeEntries.length > 0) {
-      rule = mergeScopeEntries(rule, includeEntries, 'include', document)
-    }
-    if (excludeEntries.length > 0) {
-      rule = mergeScopeEntries(rule, excludeEntries, 'exclude', document)
-    }
+    const preservedInclude = this.scopePreservedEntries.filter(item => item.role === 'include').map(item => item.entry)
+    const preservedExclude = this.scopePreservedEntries.filter(item => item.role === 'exclude').map(item => item.entry)
+    this.scopePreservedEntries = []
+    const include = [...includeEntries, ...preservedInclude]
+    const exclude = [...excludeEntries, ...preservedExclude]
+    const rule = normalizeScopeRule({
+      ...current,
+      key,
+      mode: include.length > 0 ? 'custom' : 'all',
+      include,
+      exclude,
+      updatedAt: Date.now(),
+    }, document)
     const wasTranslated = this.state.scope.wasTranslatedBeforeInspector
     this.state.scope.wasTranslatedBeforeInspector = false
     if (!this.applyScopeRule(rule, false)) {
@@ -672,6 +688,7 @@ export class AppController {
   }
 
   cancelScopeInspector(): void {
+    this.scopePreservedEntries = []
     if (this.state.scope.wasTranslatedBeforeInspector) {
       this.state.scope.wasTranslatedBeforeInspector = false
       this.startPageTranslation()
@@ -701,8 +718,34 @@ export class AppController {
     clearTimeout(this.selectionTimer)
     this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined, onExtra: undefined }
     this.scopeInspector?.stop()
+    const resolved = resolveScope(normalizeScopeRule(this.state.scope.rule, document), document)
+    this.state.scope.resolved = resolved
+    const initialPicks: InspectorPick[] = []
+    const preserved: Array<{ role: 'include' | 'exclude', entry: ScopeEntry }> = []
+    let invalidCount = 0
+    for (const role of ['include', 'exclude'] as const) {
+      for (const item of resolved.entries[role]) {
+        if (item.status === 'ok' && item.element) {
+          initialPicks.push({
+            element: item.element,
+            role,
+            locator: item.entry.locator,
+            label: item.entry.label ?? item.entry.locator.selector,
+          })
+        }
+        else if (item.status === 'absent') {
+          preserved.push({ role, entry: item.entry })
+        }
+        else {
+          invalidCount++
+        }
+      }
+    }
+    this.scopePreservedEntries = preserved
     this.scopeInspector = new ScopeInspector({
       theme: this.state.config.theme,
+      initialPicks,
+      invalidCount,
       onConfirm: (picks: InspectorPick[]) => {
         this.handleInspectorConfirm(picks)
       },

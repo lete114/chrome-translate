@@ -13,6 +13,8 @@ export interface InspectorPick {
 
 export interface ScopeInspectorOptions {
   theme?: 'auto' | 'light' | 'dark'
+  initialPicks?: InspectorPick[]
+  invalidCount?: number
   onConfirm: (picks: InspectorPick[]) => void
   onCancel: () => void
 }
@@ -41,6 +43,7 @@ export class ScopeInspector {
   private countPill: HTMLElement | null = null
   private confirmBtn: HTMLButtonElement | null = null
   private pending: PendingEntry[] = []
+  private invalidCount = 0
   private nextId = 1
   private hovered: Element | null = null
   private pointer: { x: number, y: number } | null = null
@@ -126,6 +129,14 @@ export class ScopeInspector {
     this.noticeText = noticeText
     this.countPill = countPill
     this.confirmBtn = confirmBtn
+    this.invalidCount = this.options.invalidCount ?? 0
+    this.pending = (this.options.initialPicks ?? []).map(pick => ({
+      id: `pick-${this.nextId++}`,
+      rawElement: pick.element,
+      role: pick.role,
+      pick,
+    }))
+    this.renderPersistentNotice()
     this.render()
 
     cancelBtn.addEventListener('click', () => this.cancel())
@@ -182,6 +193,7 @@ export class ScopeInspector {
     this.countPill = null
     this.confirmBtn = null
     this.pending = []
+    this.invalidCount = 0
     this.hovered = null
     this.pointer = null
     this._active = false
@@ -343,12 +355,23 @@ export class ScopeInspector {
       this.countPill.textContent = String(size)
     }
     if (this.confirmBtn) {
-      this.confirmBtn.disabled = size === 0
+      this.confirmBtn.disabled = size === 0 && this.invalidCount === 0
       this.confirmBtn.textContent = size > 0
         ? `${t('scope_inspector_confirm')} (${size})`
         : t('scope_inspector_confirm')
     }
     this.renderSelectedBoxes()
+  }
+
+  private renderPersistentNotice(): void {
+    if (this.invalidCount > 0) {
+      if (this.noticeText) {
+        this.noticeText.textContent = t('scope_inspector_invalid_saved', { n: this.invalidCount })
+      }
+      this.notice?.classList.remove('cti-hidden')
+      return
+    }
+    this.notice?.classList.add('cti-hidden')
   }
 
   private showTransientHint(text: string): void {
@@ -361,7 +384,7 @@ export class ScopeInspector {
     }
     this.hintTimer = setTimeout(() => {
       this.hintTimer = null
-      this.notice?.classList.add('cti-hidden')
+      this.renderPersistentNotice()
     }, 2500)
   }
 
@@ -425,7 +448,7 @@ export class ScopeInspector {
   }
 
   private confirm(): void {
-    if (this.pending.length === 0) {
+    if (this.pending.length === 0 && this.invalidCount === 0) {
       return
     }
     const picks = this.pending.map(entry => entry.pick)

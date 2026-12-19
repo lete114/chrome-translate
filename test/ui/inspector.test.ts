@@ -1,6 +1,7 @@
 import type { InspectorPick } from '../../src/ui/inspector'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cdp } from 'vitest/browser'
+import { buildLocator } from '../../src/core/scope/selector'
 import { ScopeInspector } from '../../src/ui/inspector'
 
 interface CDPSession {
@@ -265,6 +266,34 @@ describe('scope inspector overlay', () => {
     await wait(20)
     expect(onConfirm).toHaveBeenCalledTimes(1)
     expect(onConfirm.mock.calls[0]![0][0]!.element).toBe(para)
+  })
+
+  it('preloads saved picks and shows a persistent warning for invalid saved entries', async () => {
+    const para = document.querySelector('#para') as HTMLElement
+    const locator = buildLocator(para)!
+    const onConfirm = vi.fn<(picks: InspectorPick[]) => void>()
+    inspector = new ScopeInspector({
+      initialPicks: [{ element: para, role: 'include', locator, label: 'para' }],
+      invalidCount: 2,
+      onConfirm,
+      onCancel: vi.fn(),
+    })
+    inspector.start()
+    const shadow = document.querySelector('chrome-translate-inspector')!.shadowRoot!
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(1)
+    expect(shadow.querySelector('.cti-count-pill')?.textContent).toBe('1')
+    expect(shadow.querySelector('.cti-notice')?.classList.contains('cti-hidden')).toBe(false)
+    expect(shadow.querySelector('.cti-notice')?.textContent).toContain('2')
+    expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.disabled).toBe(false)
+
+    ;(shadow.querySelector('.cti-box-remove') as HTMLButtonElement).click()
+    await wait(20)
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(0)
+    expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.disabled).toBe(false)
+    ;(shadow.querySelector('.cti-confirm') as HTMLButtonElement).click()
+    await wait(20)
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onConfirm.mock.calls[0]![0]).toEqual([])
   })
 
   it('applies the requested theme to the inspector host', () => {

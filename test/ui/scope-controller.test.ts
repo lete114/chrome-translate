@@ -153,6 +153,25 @@ describe('translation scope controller lifecycle', () => {
     expect(starts).toHaveLength(0)
   })
 
+  it('silently skips entries that only belong to another path', async () => {
+    const { controller } = await setup()
+    addFixture()
+    const { fake } = installFakeRenderer(controller)
+    const otherPath = `${location.pathname}/other`
+    controller.state.scope.rule = {
+      ...createEmptyScopeRule(getCurrentScopeKey()),
+      mode: 'custom',
+      include: [createScopeEntry({ selector: '.missing', fingerprint: { tag: 'p' } }, 'missing', otherPath)],
+    }
+
+    controller.toggleTranslate()
+    await wait(40)
+
+    expect(fake.start).not.toHaveBeenCalled()
+    expect(controller.state.ball.translated).toBe(false)
+    expect(controller.state.confirm.open).toBe(false)
+  })
+
   it('switches a lost rule to whole-page translation from the extra action', async () => {
     const { controller } = await setup()
     addFixture()
