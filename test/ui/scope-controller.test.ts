@@ -145,6 +145,8 @@ describe('translation scope controller lifecycle', () => {
     expect(fake.start).not.toHaveBeenCalled()
     expect(controller.state.ball.translated).toBe(false)
     expect(controller.state.confirm.open).toBe(true)
+    expect(controller.state.confirm.tone).toBe('warning')
+    expect(controller.state.confirm.icon).toBe('alertTriangle')
     expect(controller.state.confirm.extraText).toBeTruthy()
     expect(controller.state.confirm.cancelText).toBeTruthy()
     expect(controller.state.confirm.confirmText).toBeTruthy()

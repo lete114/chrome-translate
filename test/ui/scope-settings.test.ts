@@ -76,8 +76,10 @@ describe('translation scope settings UI', () => {
     expect(q('[data-scope-mode]').textContent).toBe('Whole page')
     expect(q('[data-scope-count-include]').textContent).toBe('0')
     expect(q('[data-scope-count-exclude]').textContent).toBe('0')
-    expect(root.querySelector('.ct-scope-list .ct-scope-item')).toBeNull()
+    expect(root.querySelector('.ct-scope-list .ct-scope-row')).toBeNull()
     expect(q('.ct-scope-empty')).toBeTruthy()
+    expect(q('.ct-scope-empty-title').textContent).toBe('Whole page translation is active')
+    expect(q('.ct-scope-warning').classList.contains('hidden')).toBe(true)
     expect(q('.ct-scope-reset').classList.contains('hidden')).toBe(true)
 
     const spy = vi.spyOn(controller, 'enterScopeInspector').mockImplementation(() => {})
@@ -99,16 +101,21 @@ describe('translation scope settings UI', () => {
     expect(q('[data-scope-mode]').textContent).toBe('Custom areas')
     expect(q('[data-scope-count-include]').textContent).toBe('2')
     expect(q('[data-scope-count-exclude]').textContent).toBe('1')
-    const items = [...q('.ct-scope-list').querySelectorAll('.ct-scope-item')]
+    expect(q('.ct-scope-warning').classList.contains('hidden')).toBe(false)
+    expect(q('.ct-scope-warning').textContent).toContain('1')
+    const items = [...q('.ct-scope-list').querySelectorAll('.ct-scope-row')]
     expect(items).toHaveLength(3)
 
     const articleItem = items.find(item => item.textContent?.includes('Article body'))!
     expect(articleItem.querySelector('.ct-scope-badge')?.textContent).toBe('Include')
-    expect(articleItem.querySelector('.ct-scope-invalid')).toBeNull()
+    expect(articleItem.querySelector('.ct-scope-badge-invalid')).toBeNull()
+    expect(articleItem.querySelector('.ct-scope-selector')?.textContent).toBe('#scope-a')
     expect(articleItem.querySelector('[data-scope-role]')?.getAttribute('data-scope-role')).toBe('include')
 
     const missingItem = items.find(item => item.textContent?.includes('Missing area'))!
-    expect(missingItem.querySelector('.ct-scope-invalid')?.textContent).toBe('Invalid')
+    expect(missingItem.classList.contains('is-invalid')).toBe(true)
+    expect(missingItem.querySelector('.ct-scope-badge')?.textContent).toBe('Include')
+    expect(missingItem.querySelector('.ct-scope-badge-invalid')?.textContent).toBe('Invalid')
 
     const excludeItem = items.find(item => item.textContent?.includes('Sidebar'))!
     expect(excludeItem.querySelector('.ct-scope-badge')?.textContent).toBe('Exclude')
@@ -154,6 +161,8 @@ describe('translation scope settings UI', () => {
     await wait(20)
     expect(controller.state.confirm.open).toBe(true)
     expect(controller.state.confirm.title).toBe('Reset site translation rule')
+    expect(controller.state.confirm.tone).toBe('danger')
+    expect(controller.state.confirm.icon).toBe('trash')
     expect(controller.state.scope.rule.include).toHaveLength(1)
 
     controller.confirmOk()
@@ -164,7 +173,7 @@ describe('translation scope settings UI', () => {
     expect(controller.state.scope.rule.exclude).toHaveLength(0)
     expect(loadScopeRule(key).include).toHaveLength(0)
     expect(q('[data-scope-mode]').textContent).toBe('Whole page')
-    expect(root.querySelector('.ct-scope-list .ct-scope-item')).toBeNull()
+    expect(root.querySelector('.ct-scope-list .ct-scope-row')).toBeNull()
     expect(q('.ct-scope-reset').classList.contains('hidden')).toBe(true)
   })
 })

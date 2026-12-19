@@ -48,6 +48,8 @@ export interface ConfirmState {
   confirmText: string
   cancelText: string
   danger: boolean
+  tone?: 'danger' | 'warning'
+  icon?: 'alert' | 'alertTriangle' | 'trash'
   extraText?: string
   onConfirm?: () => void
   onExtra?: () => void
@@ -542,7 +544,9 @@ export class AppController {
       confirmText: t('scope_lost_reselect'),
       extraText: t('scope_lost_global'),
       cancelText: t('cancel'),
-      danger: true,
+      danger: false,
+      tone: 'warning',
+      icon: 'alertTriangle',
       onConfirm: () => {
         this.enterScopeInspector()
       },
@@ -613,6 +617,8 @@ export class AppController {
       confirmText: t('scope_confirm_reset_ok'),
       cancelText: t('cancel'),
       danger: true,
+      tone: 'danger',
+      icon: 'trash',
       onConfirm: () => {
         this.resetScopeRule()
       },
@@ -693,6 +699,7 @@ export class AppController {
     this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined, onExtra: undefined }
     this.scopeInspector?.stop()
     this.scopeInspector = new ScopeInspector({
+      theme: this.state.config.theme,
       onConfirm: (picks: InspectorPick[]) => {
         this.handleInspectorConfirm(picks)
       },

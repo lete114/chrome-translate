@@ -54,17 +54,17 @@ describe('scope inspector overlay', () => {
     document.body.innerHTML = ''
   })
 
-  function startInspector() {
+  function startInspector(theme?: 'auto' | 'light' | 'dark') {
     const onConfirm = vi.fn<(picks: InspectorPick[]) => void>()
     const onCancel = vi.fn()
-    inspector = new ScopeInspector({ onConfirm, onCancel })
+    inspector = new ScopeInspector({ theme, onConfirm, onCancel })
     inspector.start()
     const host = document.querySelector('chrome-translate-inspector') as HTMLElement
     const shadow = host.shadowRoot!
     return { onConfirm, onCancel, host, shadow }
   }
 
-  it('highlights the hovered element and ignores moving over its own toolbar', async () => {
+  it('highlights the hovered element with a tag and scrim, ignoring its own toolbar', async () => {
     const { shadow } = startInspector()
     const aside = document.querySelector('#side') as HTMLElement
     const { x, y } = pointOf(aside)
@@ -74,7 +74,9 @@ describe('scope inspector overlay', () => {
     const highlight = shadow.querySelector('.cti-highlight') as HTMLElement
     const targetRect = aside.getBoundingClientRect()
     const highlightRect = highlight.getBoundingClientRect()
+    expect(shadow.querySelector('.cti-scrim')).not.toBeNull()
     expect(highlight.style.display).not.toBe('none')
+    expect(shadow.querySelector('.cti-highlight-tag')?.textContent).toContain('aside')
     expect(Math.abs(highlightRect.left - targetRect.left)).toBeLessThanOrEqual(2)
     expect(Math.abs(highlightRect.top - targetRect.top)).toBeLessThanOrEqual(2)
     expect(Math.abs(highlightRect.width - targetRect.width)).toBeLessThanOrEqual(2)
@@ -100,11 +102,32 @@ describe('scope inspector overlay', () => {
     const items = shadow.querySelectorAll('.cti-item')
     expect(items).toHaveLength(1)
     expect(items[0]!.textContent).toContain('aside#side')
+    expect(shadow.querySelector('.cti-item-sel')?.textContent).toBe('#side')
+    expect(shadow.querySelector('.cti-count-pill')?.textContent).toBe('1')
+    expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.textContent).toContain('(1)')
+    expect(shadow.querySelector('.cti-clear')?.classList.contains('cti-hidden')).toBe(false)
+    expect(shadow.querySelector('.cti-selected-box[data-role="include"]')).not.toBeNull()
 
     await clickAt(x, y)
     await wait(60)
     expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
     expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.disabled).toBe(false)
+  })
+
+  it('clears staged picks from the panel header', async () => {
+    const { shadow } = startInspector()
+    const aside = document.querySelector('#side') as HTMLElement
+    const { x, y } = pointOf(aside)
+    await clickAt(x, y)
+    await wait(60)
+    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+
+    ;(shadow.querySelector('.cti-clear') as HTMLButtonElement).click()
+    await wait(20)
+    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(0)
+    expect(shadow.querySelector('.cti-count-pill')?.textContent).toBe('0')
+    expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.disabled).toBe(true)
+    expect(shadow.querySelector('.cti-selected-box')).toBeNull()
   })
 
   it('normalizes include picks, supports role toggle and remove, and confirms', async () => {
@@ -121,6 +144,7 @@ describe('scope inspector overlay', () => {
     toggle.click()
     await wait(20)
     expect(shadow.querySelector('.cti-item')?.getAttribute('data-role')).toBe('exclude')
+    expect(shadow.querySelector('.cti-selected-box[data-role="exclude"]')).not.toBeNull()
     ;(shadow.querySelector('[data-role-toggle]') as HTMLButtonElement).click()
     await wait(20)
     expect(shadow.querySelector('.cti-item')?.getAttribute('data-role')).toBe('include')
@@ -198,12 +222,19 @@ describe('scope inspector overlay', () => {
     const framePoint = pointOf(frame)
     await clickAt(framePoint.x, framePoint.y)
     await wait(60)
-    expect(shadow.querySelector('.cti-hint')?.textContent).toContain('iframe')
+    expect(shadow.querySelector('.cti-notice')?.classList.contains('cti-hidden')).toBe(false)
+    expect(shadow.querySelector('.cti-notice')?.textContent).toContain('iframe')
+    expect(shadow.querySelector('.cti-hint')?.textContent).not.toContain('iframe')
     expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
 
     ;(shadow.querySelector('.cti-confirm') as HTMLButtonElement).click()
     await wait(20)
     expect(onConfirm).toHaveBeenCalledTimes(1)
     expect(onConfirm.mock.calls[0]![0][0]!.element).toBe(article)
+  })
+
+  it('applies the requested theme to the inspector host', () => {
+    const { host } = startInspector('dark')
+    expect(host.dataset.theme).toBe('dark')
   })
 })

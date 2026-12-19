@@ -889,19 +889,23 @@ describe('ui interactions', () => {
     expect(ball.style.top).toBe('29%')
     expect((gmStore.get('ct-config') as any).side).toBe('left')
 
-    // Hover expands vertically on the left side, main stays above settings
+    // Hover expands vertically on the left side, main stays above settings above scope
     await moveMouse(20, 206)
     await wait(260)
+    const scope = q<HTMLButtonElement>('.ct-fab-scope')
     expect(getComputedStyle(ball).width).toBe('40px')
-    expect(getComputedStyle(ball).height).toBe('79px')
+    expect(getComputedStyle(ball).height).toBe('109px')
     expect(getComputedStyle(settings).opacity).toBe('1')
+    expect(getComputedStyle(scope).opacity).toBe('1')
     const ballRect = ball.getBoundingClientRect()
     const mainRect = main.getBoundingClientRect()
     const settingsRect = settings.getBoundingClientRect()
+    const scopeRect = scope.getBoundingClientRect()
     expect(ballRect.left).toBeCloseTo(0, 0)
     expect(mainRect.top).toBeGreaterThanOrEqual(ballRect.top)
-    expect(settingsRect.bottom).toBeLessThanOrEqual(ballRect.bottom)
+    expect(scopeRect.bottom).toBeLessThanOrEqual(ballRect.bottom)
     expect(mainRect.bottom).toBeLessThanOrEqual(settingsRect.top)
+    expect(settingsRect.bottom).toBeLessThanOrEqual(scopeRect.top)
   })
 
   it('keeps the capsule collapsed after drag release until the next pointer move', async () => {
@@ -927,12 +931,23 @@ describe('ui interactions', () => {
     // Pointer still sits over the docked ball, but hover is suppressed until it moves.
     expect(getComputedStyle(ball).height).toBe('40px')
     expect(getComputedStyle(settings).opacity).toBe('0')
+    expect(getComputedStyle(q('.ct-fab-scope')).opacity).toBe('0')
 
     await moveMouse(880, 400)
     await wait(260)
     expect(ball.dataset.hoverSuppressed).toBeUndefined()
-    expect(getComputedStyle(ball).height).toBe('79px')
+    expect(getComputedStyle(ball).height).toBe('109px')
     expect(getComputedStyle(settings).opacity).toBe('1')
+    expect(getComputedStyle(q('.ct-fab-scope')).opacity).toBe('1')
+  })
+
+  it('opens the scope inspector from the floating ball quick action', async () => {
+    await page.viewport(900, 640)
+    const { controller, q } = await setup()
+    const spy = vi.spyOn(controller, 'enterScopeInspector').mockImplementation(() => {})
+    q<HTMLButtonElement>('.ct-fab-scope').click()
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(q('.ct-fab-scope').getAttribute('aria-label')).toBe('Select areas')
   })
 
   it('opens settings and toggles translation with real pointer clicks', async () => {
@@ -991,12 +1006,16 @@ describe('ui interactions', () => {
 
     await moveMouse(880, 583)
     await wait(260)
-    expect(getComputedStyle(ball).height).toBe('79px')
+    const scope = q<HTMLButtonElement>('.ct-fab-scope')
+    expect(getComputedStyle(ball).height).toBe('109px')
     expect(getComputedStyle(settings).opacity).toBe('1')
+    expect(getComputedStyle(scope).opacity).toBe('1')
     const expandedRect = ball.getBoundingClientRect()
     expect(expandedRect.bottom).toBeCloseTo(baseRect.bottom, 0)
     const mainRect = main.getBoundingClientRect()
     const settingsRect = settings.getBoundingClientRect()
+    const scopeRect = scope.getBoundingClientRect()
+    expect(scopeRect.bottom).toBeLessThanOrEqual(settingsRect.top)
     expect(settingsRect.bottom).toBeLessThanOrEqual(mainRect.top)
     expect(mainRect.bottom).toBeLessThanOrEqual(expandedRect.bottom)
   })

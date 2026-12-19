@@ -107,6 +107,8 @@ interface TranslateRefs {
   scopeMode: HTMLElement
   scopeIncludeCount: HTMLElement
   scopeExcludeCount: HTMLElement
+  scopeWarning: HTMLElement
+  scopeWarningText: HTMLElement
   scopeList: HTMLElement
   scopeSelectBtn: HTMLButtonElement
   scopeResetBtn: HTMLButtonElement
@@ -223,23 +225,24 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
   })
   batchInput.addEventListener('change', () => controller.setBatchSize(Number(batchInput.value)))
 
-  const scopeKey = h('span', { 'class': 'ct-scope-key', 'data-scope-key': '' })
-  const scopeMode = h('span', { 'class': 'ct-scope-badge', 'data-scope-mode': '' })
+  const scopeKey = h('span', { 'class': 'ct-scope-key-text', 'data-scope-key': '' })
+  const scopeMode = h('span', { 'class': 'ct-scope-mode-pill', 'data-scope-mode': '' })
   const scopeIncludeCount = h('span', { 'data-scope-count-include': '' }, '0')
   const scopeExcludeCount = h('span', { 'data-scope-count-exclude': '' }, '0')
+  const scopeWarningText = h('span')
+  const scopeWarning = h('div', { class: 'ct-scope-warning hidden' }, icon('alertTriangle'), scopeWarningText)
   const scopeList = h('div', { class: 'ct-scope-list' })
-  const scopeSelectBtn = h('button', {
-    'type': 'button',
-    'class': 'ct-btn ct-btn-secondary ct-scope-select',
-    'data-i18n': 'scope_select',
-  })
-  scopeSelectBtn.addEventListener('click', () => controller.enterScopeInspector())
   const scopeResetBtn = h('button', {
     'type': 'button',
-    'class': 'ct-btn ct-btn-ghost ct-scope-reset hidden',
+    'class': 'ct-btn ct-btn-danger-ghost ct-btn-sm ct-scope-reset hidden',
     'data-i18n': 'scope_reset',
   })
   scopeResetBtn.addEventListener('click', () => controller.requestResetScopeRule())
+  const scopeSelectBtn = h('button', {
+    type: 'button',
+    class: 'ct-btn ct-btn-primary ct-btn-sm ct-scope-select',
+  }, icon('scopePick'), h('span', { 'data-i18n': 'scope_select' }))
+  scopeSelectBtn.addEventListener('click', () => controller.enterScopeInspector())
   scopeList.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-scope-role][data-scope-id]')
     if (!btn) {
@@ -250,14 +253,30 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
   const scopeBlock = h(
     'div',
     { class: 'ct-scope-block' },
-    h('div', { class: 'ct-section-head ct-section-head-spaced' }, h('h3', { 'class': 'ct-section-title', 'data-i18n': 'scope_section' }), h('p', { 'class': 'ct-section-desc', 'data-i18n': 'scope_section_desc' })),
     h(
       'div',
-      { class: 'ct-scope-meta' },
-      h('div', { class: 'ct-scope-meta-row' }, h('span', { 'class': 'ct-scope-meta-label', 'data-i18n': 'scope_current_site' }), scopeKey, scopeMode),
-      h('div', { class: 'ct-scope-meta-row' }, h('span', { class: 'ct-scope-meta-label' }, h('span', { 'data-i18n': 'scope_include' }), ' ', scopeIncludeCount), h('span', { class: 'ct-scope-meta-label' }, h('span', { 'data-i18n': 'scope_exclude' }), ' ', scopeExcludeCount)),
+      { class: 'ct-scope-header' },
+      h(
+        'div',
+        { class: 'ct-scope-header-main' },
+        h('div', { class: 'ct-scope-title-row' }, h('h3', { 'class': 'ct-scope-title', 'data-i18n': 'scope_section' }), h('span', { class: 'ct-scope-host-pill' }, icon('globe'), scopeKey)),
+        h('p', { 'class': 'ct-scope-desc', 'data-i18n': 'scope_section_desc' }),
+      ),
+      h('div', { class: 'ct-scope-actions' }, scopeResetBtn, scopeSelectBtn),
     ),
-    h('div', { class: 'ct-scope-actions' }, scopeSelectBtn, scopeResetBtn),
+    h(
+      'div',
+      { class: 'ct-scope-summary-bar' },
+      h(
+        'div',
+        { class: 'ct-scope-stats' },
+        scopeMode,
+        h('span', { class: 'ct-scope-stat' }, h('span', { class: 'ct-scope-stat-dot is-include' }), h('span', { 'data-i18n': 'scope_include' }), ' ', scopeIncludeCount),
+        h('span', { class: 'ct-scope-stat' }, h('span', { class: 'ct-scope-stat-dot is-exclude' }), h('span', { 'data-i18n': 'scope_exclude' }), ' ', scopeExcludeCount),
+      ),
+      h('span', { 'class': 'ct-scope-summary-hint', 'data-i18n': 'scope_normalize_hint' }),
+    ),
+    scopeWarning,
     scopeList,
   )
 
@@ -322,6 +341,8 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
     scopeMode,
     scopeIncludeCount,
     scopeExcludeCount,
+    scopeWarning,
+    scopeWarningText,
     scopeList,
     scopeSelectBtn,
     scopeResetBtn,
@@ -736,6 +757,7 @@ function buildEditDialog(controller: AppController): EditRefs {
 
 interface ConfirmRefs {
   backdrop: HTMLDivElement
+  icon: HTMLElement
   title: HTMLHeadingElement
   message: HTMLParagraphElement
   cancelBtn: HTMLButtonElement
@@ -744,22 +766,23 @@ interface ConfirmRefs {
 }
 
 function buildConfirmDialog(controller: AppController): ConfirmRefs {
+  const iconEl = h('span', { 'class': 'ct-confirm-icon is-danger', 'aria-hidden': 'true' }, icon('alert'))
   const title = h('h3', { style: 'margin:0;font-size:16px;font-weight:600;', id: 'ct-confirm-title' })
   const message = h('p', { style: 'margin:0 0 18px;font-size:13px;color:var(--ct-text-secondary);' })
-  const cancelBtn = h('button', { type: 'button', class: 'ct-btn ct-btn-secondary' })
+  const cancelBtn = h('button', { type: 'button', class: 'ct-btn ct-btn-ghost' })
   const extraBtn = h('button', { type: 'button', class: 'ct-btn ct-btn-secondary hidden' })
-  const okBtn = h('button', { type: 'button', class: 'ct-btn ct-btn-primary', style: 'background:var(--ct-error-text);color:#ffffff;' })
+  const okBtn = h('button', { type: 'button', class: 'ct-btn ct-btn-primary' })
   cancelBtn.addEventListener('click', () => controller.closeConfirm())
   extraBtn.addEventListener('click', () => controller.confirmExtra())
   okBtn.addEventListener('click', () => controller.confirmOk())
-  const backdrop = h('div', { class: 'ct-backdrop ct-backdrop-high hidden', role: 'presentation' }, h('div', { 'class': 'ct-dialog ct-dialog-sm', 'role': 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ct-confirm-title' }, h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:8px;' }, h('span', { style: 'color:var(--ct-error-text);display:inline-flex;' }, icon('alert')), title), message, h('div', { style: 'display:flex;justify-content:flex-end;gap:8px;' }, cancelBtn, extraBtn, okBtn)),
+  const backdrop = h('div', { class: 'ct-backdrop ct-backdrop-high hidden', role: 'presentation' }, h('div', { 'class': 'ct-dialog ct-dialog-sm', 'role': 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ct-confirm-title' }, h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:8px;' }, iconEl, title), message, h('div', { style: 'display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;' }, cancelBtn, extraBtn, okBtn)),
   )
   backdrop.addEventListener('click', (e) => {
     if (e.target === backdrop) {
       controller.closeConfirm()
     }
   })
-  return { backdrop, title, message, cancelBtn, extraBtn, okBtn }
+  return { backdrop, icon: iconEl, title, message, cancelBtn, extraBtn, okBtn }
 }
 
 export class AppView {
@@ -770,6 +793,7 @@ export class AppView {
   private ballMain: HTMLButtonElement
   private ballIconSlot: HTMLSpanElement
   private ballSettings: HTMLButtonElement
+  private ballScope: HTMLButtonElement
   private selBtn: HTMLButtonElement
   private popover: HTMLDivElement
   private popoverLang: HTMLSpanElement
@@ -819,6 +843,13 @@ export class AppView {
       'title': 'Open Settings',
       'aria-label': 'Open Settings',
     }, icon('setting'))
+    this.ballScope = h('button', {
+      'type': 'button',
+      'class': 'ct-fab-scope',
+      'data-i18n-title': 'scope_select',
+      'title': 'Select areas',
+      'aria-label': 'Select areas',
+    }, icon('scopePick'))
     this.ballWrap = h('div', {
       'class': 'ct-fab ct-fab-live',
       'data-state': 'ready',
@@ -826,7 +857,7 @@ export class AppView {
       'data-vdir': 'down',
       'role': 'region',
       'aria-label': 'Chrome Translate Floating Controls',
-    }, this.ballMain, h('span', { 'class': 'ct-fab-divider', 'aria-hidden': 'true' }), this.ballSettings)
+    }, this.ballMain, h('span', { 'class': 'ct-fab-divider', 'aria-hidden': 'true' }), this.ballSettings, this.ballScope)
     this.bindBallEvents()
     window.addEventListener('resize', this.onWindowResize)
     this.cleanupScrollbarWatch = watchScrollbarChange((info) => {
@@ -1114,6 +1145,15 @@ export class AppView {
         this.controller.openSettings()
       }
     })
+    this.ballScope.addEventListener('click', (e) => {
+      if (this.suppressClick) {
+        return
+      }
+      if (e.detail > 0) {
+        this.blurBallFocus()
+      }
+      this.controller.enterScopeInspector()
+    })
   }
 
   update(): void {
@@ -1167,7 +1207,7 @@ export class AppView {
       wrap.dataset.side = state.config.side
       const viewport = this.getViewportSize()
       const baseTop = this.getBallBaseTop()
-      const expanded = 79
+      const expanded = 109
       const canExpandUp = baseTop - (expanded - 40) >= 8
       const expandUp = baseTop + expanded > viewport.height - 8 && canExpandUp
       wrap.dataset.vdir = expandUp ? 'up' : 'down'
@@ -1354,10 +1394,15 @@ export class AppView {
     const scopeEmpty = scopeRule.include.length === 0 && scopeRule.exclude.length === 0
     setHidden(tr.scopeResetBtn, scopeEmpty)
     tr.scopeResetBtn.disabled = scopeEmpty
+    tr.scopeMode.classList.toggle('is-custom', scopeRule.mode === 'custom')
     const resolvedStatus = new Map<string, string>()
     for (const item of [...(scope.resolved?.entries.include ?? []), ...(scope.resolved?.entries.exclude ?? [])]) {
       resolvedStatus.set(item.entry.id, item.status)
     }
+    const invalidStatuses = [...resolvedStatus.values()].filter(status => status !== 'ok')
+    const hasInvalid = invalidStatuses.length > 0
+    setHidden(tr.scopeWarning, !hasInvalid)
+    tr.scopeWarningText.textContent = hasInvalid ? t('scope_warning_invalid', { n: invalidStatuses.length }) : ''
     const scopeSignature = [
       scope.key,
       scopeRule.mode,
@@ -1369,24 +1414,40 @@ export class AppView {
       tr.scopeList.dataset.signature = scopeSignature
       clear(tr.scopeList)
       if (scopeEmpty) {
-        tr.scopeList.appendChild(h('div', { class: 'ct-scope-empty' }, t('scope_empty')))
+        tr.scopeList.appendChild(h(
+          'div',
+          { class: 'ct-scope-empty' },
+          h('div', { class: 'ct-scope-empty-title' }, t('scope_empty_title')),
+          h('div', { class: 'ct-scope-empty-desc' }, t('scope_empty_desc')),
+        ))
       }
       else {
         const addItem = (role: 'include' | 'exclude', entry: typeof scopeRule.include[number]): void => {
           const status = resolvedStatus.get(entry.id)
-          const item = h('div', { 'class': 'ct-scope-item', 'data-entry-id': entry.id, 'data-entry-role': role })
-          item.appendChild(h('span', { class: `ct-scope-badge ct-scope-badge-${role}` }, t(role === 'include' ? 'scope_include' : 'scope_exclude')))
-          item.appendChild(h('span', { class: 'ct-scope-label' }, entry.label ?? entry.locator.selector))
-          if (status && status !== 'ok') {
-            item.appendChild(h('span', { class: 'ct-scope-invalid' }, t('scope_invalid')))
+          const invalid = !!status && status !== 'ok'
+          const item = h('div', {
+            'class': `ct-scope-row${invalid ? ' is-invalid' : ''}`,
+            'data-entry-id': entry.id,
+            'data-entry-role': role,
+          })
+          const main = h('div', { class: 'ct-scope-row-main' })
+          const top = h('div', { class: 'ct-scope-row-top' })
+          top.appendChild(h('span', { class: `ct-scope-badge ct-scope-badge-${role}` }, t(role === 'include' ? 'scope_include' : 'scope_exclude')))
+          if (invalid) {
+            top.appendChild(h('span', { class: 'ct-scope-badge ct-scope-badge-invalid' }, t('scope_invalid')))
           }
-          item.appendChild(h('button', {
+          top.appendChild(h('span', { class: 'ct-scope-label' }, entry.label ?? entry.locator.selector))
+          main.appendChild(top)
+          main.appendChild(h('div', { class: 'ct-scope-selector' }, entry.locator.selector))
+          const removeBtn = h('button', {
             'type': 'button',
-            'class': 'ct-btn ct-btn-ghost ct-btn-icon ct-scope-remove',
+            'class': 'ct-btn ct-btn-danger-ghost ct-btn-icon ct-scope-remove',
             'data-scope-role': role,
             'data-scope-id': entry.id,
             'aria-label': t('scope_remove'),
-          }, icon('close')))
+            'title': t('scope_remove'),
+          }, icon('close'))
+          item.append(main, removeBtn)
           tr.scopeList.appendChild(item)
         }
         for (const entry of scopeRule.include) {
@@ -1849,6 +1910,13 @@ export class AppView {
         refs.extraBtn.textContent = confirm.extraText!
       }
       refs.okBtn.textContent = confirm.confirmText
+      const tone = confirm.tone ?? 'danger'
+      refs.icon.className = `ct-confirm-icon is-${tone}`
+      const iconName = confirm.icon ?? (tone === 'warning' ? 'alertTriangle' : 'alert')
+      if (refs.icon.dataset.icon !== iconName) {
+        refs.icon.dataset.icon = iconName
+        refs.icon.replaceChildren(icon(iconName))
+      }
       refs.okBtn.style.background = confirm.danger ? 'var(--ct-error-text)' : ''
       refs.okBtn.style.color = confirm.danger ? '#ffffff' : ''
     }

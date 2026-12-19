@@ -1,6 +1,7 @@
 import type { ElementLocator } from '../core/scope/selector'
 import { buildElementLabel, buildLocator, normalizeIncludeElement } from '../core/scope/selector'
 import { t } from './i18n'
+import { icon } from './icons'
 import inspectorStyles from './inspector.css?inline'
 
 export interface InspectorPick {
@@ -11,6 +12,7 @@ export interface InspectorPick {
 }
 
 export interface ScopeInspectorOptions {
+  theme?: 'auto' | 'light' | 'dark'
   onConfirm: (picks: InspectorPick[]) => void
   onCancel: () => void
 }
@@ -25,15 +27,21 @@ const UI_HOST_TAG = 'chrome-translate-ui'
 
 export class ScopeInspector {
   private options: ScopeInspectorOptions
+  private theme: 'auto' | 'light' | 'dark'
   private _active = false
   private host: HTMLElement | null = null
   private shadow: ShadowRoot | null = null
   private toolbarEl: HTMLElement | null = null
   private panelEl: HTMLElement | null = null
   private highlight: HTMLElement | null = null
-  private hint: HTMLElement | null = null
+  private highlightTag: HTMLElement | null = null
+  private selectedLayer: HTMLElement | null = null
+  private notice: HTMLElement | null = null
+  private noticeText: HTMLElement | null = null
   private breadcrumb: HTMLElement | null = null
   private list: HTMLElement | null = null
+  private countPill: HTMLElement | null = null
+  private clearBtn: HTMLButtonElement | null = null
   private confirmBtn: HTMLButtonElement | null = null
   private pending = new Map<Element, PendingEntry>()
   private pointer: { x: number, y: number } | null = null
@@ -42,6 +50,7 @@ export class ScopeInspector {
 
   constructor(options: ScopeInspectorOptions) {
     this.options = options
+    this.theme = options.theme ?? 'auto'
   }
 
   get active(): boolean {
@@ -54,47 +63,87 @@ export class ScopeInspector {
     }
     this._active = true
     const host = document.createElement('chrome-translate-inspector')
+    host.dataset.theme = this.theme
     const shadow = host.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
     style.textContent = inspectorStyles
     shadow.appendChild(style)
 
+    const scrim = document.createElement('div')
+    scrim.className = 'cti-scrim'
+
+    const selectedLayer = document.createElement('div')
+    selectedLayer.className = 'cti-selected-layer'
+
     const highlight = document.createElement('div')
     highlight.className = 'cti-highlight'
+    const highlightTag = document.createElement('span')
+    highlightTag.className = 'cti-highlight-tag'
+    highlight.appendChild(highlightTag)
 
     const toolbar = document.createElement('div')
     toolbar.className = 'cti-toolbar'
-    const title = document.createElement('div')
+    const toolbarTop = document.createElement('div')
+    toolbarTop.className = 'cti-toolbar-top'
+    const titleWrap = document.createElement('div')
+    titleWrap.className = 'cti-title-wrap'
+    const title = document.createElement('span')
     title.className = 'cti-title'
     title.textContent = t('scope_inspector_title')
-    const breadcrumb = document.createElement('div')
-    breadcrumb.className = 'cti-breadcrumb'
-    const hint = document.createElement('div')
+    const hint = document.createElement('span')
     hint.className = 'cti-hint'
+    hint.textContent = t('scope_inspector_hint')
+    titleWrap.append(icon('scopePick'), title, hint)
     const actions = document.createElement('div')
     actions.className = 'cti-actions'
     const cancelBtn = document.createElement('button')
     cancelBtn.type = 'button'
-    cancelBtn.className = 'cti-btn cti-cancel'
+    cancelBtn.className = 'cti-btn cti-btn-ghost cti-btn-sm cti-cancel'
     cancelBtn.textContent = t('scope_inspector_cancel')
     const confirmBtn = document.createElement('button')
     confirmBtn.type = 'button'
-    confirmBtn.className = 'cti-btn cti-btn-primary cti-confirm'
+    confirmBtn.className = 'cti-btn cti-btn-primary cti-btn-sm cti-confirm'
     confirmBtn.textContent = t('scope_inspector_confirm')
     confirmBtn.disabled = true
     actions.append(cancelBtn, confirmBtn)
-    toolbar.append(title, breadcrumb, hint, actions)
+    toolbarTop.append(titleWrap, actions)
+
+    const crumbRow = document.createElement('div')
+    crumbRow.className = 'cti-crumb-row'
+    const crumbPrefix = document.createElement('span')
+    crumbPrefix.className = 'cti-crumb-prefix'
+    crumbPrefix.textContent = t('scope_inspector_level')
+    const breadcrumb = document.createElement('div')
+    breadcrumb.className = 'cti-breadcrumb'
+    crumbRow.append(crumbPrefix, breadcrumb)
+
+    const noticeText = document.createElement('span')
+    const notice = document.createElement('div')
+    notice.className = 'cti-notice cti-hidden'
+    notice.append(icon('alertTriangle'), noticeText)
+    toolbar.append(toolbarTop, crumbRow, notice)
 
     const panel = document.createElement('div')
     panel.className = 'cti-panel'
     const panelHead = document.createElement('div')
     panelHead.className = 'cti-panel-head'
-    panelHead.textContent = t('scope_inspector_title')
+    const panelTitle = document.createElement('span')
+    panelTitle.className = 'cti-panel-title'
+    panelTitle.append(t('scope_inspector_panel'))
+    const countPill = document.createElement('span')
+    countPill.className = 'cti-count-pill'
+    countPill.textContent = '0'
+    panelTitle.appendChild(countPill)
+    const clearBtn = document.createElement('button')
+    clearBtn.type = 'button'
+    clearBtn.className = 'cti-clear cti-hidden'
+    clearBtn.textContent = t('scope_inspector_clear')
+    panelHead.append(panelTitle, clearBtn)
     const list = document.createElement('div')
     list.className = 'cti-list'
     panel.append(panelHead, list)
 
-    shadow.append(highlight, toolbar, panel)
+    shadow.append(scrim, selectedLayer, highlight, toolbar, panel)
     document.documentElement.appendChild(host)
 
     this.host = host
@@ -102,15 +151,23 @@ export class ScopeInspector {
     this.toolbarEl = toolbar
     this.panelEl = panel
     this.highlight = highlight
-    this.hint = hint
+    this.highlightTag = highlightTag
+    this.selectedLayer = selectedLayer
+    this.notice = notice
+    this.noticeText = noticeText
     this.breadcrumb = breadcrumb
     this.list = list
+    this.countPill = countPill
+    this.clearBtn = clearBtn
     this.confirmBtn = confirmBtn
-    this.renderHint(t('scope_inspector_hint'))
     this.renderList()
 
     cancelBtn.addEventListener('click', () => this.cancel())
     confirmBtn.addEventListener('click', () => this.confirm())
+    clearBtn.addEventListener('click', () => {
+      this.pending.clear()
+      this.renderList()
+    })
     for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click', 'contextmenu']) {
       shadow.addEventListener(type, this.stopShadowEvent)
     }
@@ -157,9 +214,14 @@ export class ScopeInspector {
     this.toolbarEl = null
     this.panelEl = null
     this.highlight = null
-    this.hint = null
+    this.highlightTag = null
+    this.selectedLayer = null
+    this.notice = null
+    this.noticeText = null
     this.breadcrumb = null
     this.list = null
+    this.countPill = null
+    this.clearBtn = null
     this.confirmBtn = null
     this.pending.clear()
     this.pointer = null
@@ -219,10 +281,12 @@ export class ScopeInspector {
   private updateHoverFromPointer(): void {
     if (!this.pointer) {
       this.setHovered(null)
+      this.renderSelectedBoxes()
       return
     }
     const target = this.resolveTargetAt(this.pointer.x, this.pointer.y)
     this.setHovered(target)
+    this.renderSelectedBoxes()
   }
 
   private setHovered(el: Element | null): void {
@@ -243,6 +307,10 @@ export class ScopeInspector {
     this.highlight.style.top = `${rect.top}px`
     this.highlight.style.width = `${rect.width}px`
     this.highlight.style.height = `${rect.height}px`
+    if (this.highlightTag) {
+      const tag = el.tagName.toLowerCase()
+      this.highlightTag.textContent = `${t('scope_inspector_hover_tag')} · ${tag}`
+    }
     this.renderBreadcrumb(el)
   }
 
@@ -258,32 +326,64 @@ export class ScopeInspector {
       chain.unshift(current)
       current = current.parentElement
     }
-    for (const node of chain.slice(-6)) {
+    const visible = chain.slice(-6)
+    visible.forEach((node, index) => {
+      if (index > 0) {
+        const sep = document.createElement('span')
+        sep.className = 'cti-crumb-sep'
+        sep.textContent = '›'
+        container.appendChild(sep)
+      }
       const button = document.createElement('button')
       button.type = 'button'
-      button.className = 'cti-crumb'
+      button.className = `cti-crumb${node === el ? ' is-active' : ''}`
       button.textContent = buildElementLabel(node)
       button.addEventListener('click', () => {
         this.addElement(node)
       })
       container.appendChild(button)
-    }
+    })
   }
 
-  private renderHint(text: string): void {
-    if (this.hint) {
-      this.hint.textContent = text
+  private renderSelectedBoxes(): void {
+    const layer = this.selectedLayer
+    if (!layer) {
+      return
+    }
+    layer.replaceChildren()
+    for (const entry of this.pending.values()) {
+      const element = entry.pick.element
+      const rect = element.getBoundingClientRect()
+      if (rect.width === 0 && rect.height === 0) {
+        continue
+      }
+      const box = document.createElement('div')
+      box.className = 'cti-selected-box'
+      box.dataset.role = entry.role
+      box.style.left = `${rect.left}px`
+      box.style.top = `${rect.top}px`
+      box.style.width = `${rect.width}px`
+      box.style.height = `${rect.height}px`
+      const tag = document.createElement('span')
+      tag.className = 'cti-selected-tag'
+      const roleLabel = t(entry.role === 'include' ? 'scope_inspector_include' : 'scope_inspector_exclude')
+      tag.textContent = `${roleLabel} · ${element.tagName.toLowerCase()}`
+      box.appendChild(tag)
+      layer.appendChild(box)
     }
   }
 
   private showTransientHint(text: string): void {
-    this.renderHint(text)
+    if (this.noticeText) {
+      this.noticeText.textContent = text
+    }
+    this.notice?.classList.remove('cti-hidden')
     if (this.hintTimer) {
       clearTimeout(this.hintTimer)
     }
     this.hintTimer = setTimeout(() => {
       this.hintTimer = null
-      this.renderHint(t('scope_inspector_hint'))
+      this.notice?.classList.add('cti-hidden')
     }, 2500)
   }
 
@@ -327,7 +427,8 @@ export class ScopeInspector {
       return
     }
     list.replaceChildren()
-    if (this.pending.size === 0) {
+    const size = this.pending.size
+    if (size === 0) {
       const empty = document.createElement('div')
       empty.className = 'cti-empty'
       empty.textContent = t('scope_inspector_empty')
@@ -337,11 +438,22 @@ export class ScopeInspector {
       const item = document.createElement('div')
       item.className = 'cti-item'
       item.dataset.role = entry.role
-      const label = document.createElement('span')
+
+      const main = document.createElement('div')
+      main.className = 'cti-item-main'
+      const label = document.createElement('div')
       label.className = 'cti-item-label'
       label.textContent = entry.pick.label
+      const selector = document.createElement('div')
+      selector.className = 'cti-item-sel'
+      selector.textContent = entry.pick.locator.selector
+      main.append(label, selector)
+
+      const controls = document.createElement('div')
+      controls.className = 'cti-item-controls'
       const toggle = document.createElement('button')
       toggle.type = 'button'
+      toggle.className = `cti-role-toggle is-${entry.role}`
       toggle.dataset.roleToggle = ''
       toggle.textContent = entry.role === 'include' ? t('scope_inspector_include') : t('scope_inspector_exclude')
       toggle.addEventListener('click', () => {
@@ -357,19 +469,29 @@ export class ScopeInspector {
       })
       const remove = document.createElement('button')
       remove.type = 'button'
+      remove.className = 'cti-remove'
       remove.dataset.remove = ''
       remove.setAttribute('aria-label', t('scope_inspector_remove'))
-      remove.textContent = '×'
+      remove.appendChild(icon('close'))
       remove.addEventListener('click', () => {
         this.pending.delete(raw)
         this.renderList()
       })
-      item.append(label, toggle, remove)
+      controls.append(toggle, remove)
+      item.append(main, controls)
       list.appendChild(item)
     }
-    if (this.confirmBtn) {
-      this.confirmBtn.disabled = this.pending.size === 0
+    if (this.countPill) {
+      this.countPill.textContent = String(size)
     }
+    this.clearBtn?.classList.toggle('cti-hidden', size === 0)
+    if (this.confirmBtn) {
+      this.confirmBtn.disabled = size === 0
+      this.confirmBtn.textContent = size > 0
+        ? `${t('scope_inspector_confirm')} (${size})`
+        : t('scope_inspector_confirm')
+    }
+    this.renderSelectedBoxes()
   }
 
   private confirm(): void {
@@ -388,6 +510,7 @@ export class ScopeInspector {
 
   private onPointerMove = (event: PointerEvent): void => {
     if (this.isUiControlEvent(event)) {
+      this.pointer = null
       this.setHovered(null)
       return
     }
@@ -439,6 +562,7 @@ export class ScopeInspector {
   }
 
   private onScroll = (): void => {
+    this.renderSelectedBoxes()
     if (this.pointer) {
       this.scheduleFrame()
     }
