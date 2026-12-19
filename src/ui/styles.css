@@ -268,21 +268,21 @@
     }
 
     .ct-subtabs {
-      display: flex;
-      align-items: center;
-      gap: 4px;
+      display: inline-flex;
+      width: fit-content;
+      max-width: 100%;
       margin: 0 0 14px;
       padding: 3px;
       border-radius: var(--ct-radius-control);
       background: var(--ct-bg-subtle);
       border: 1px solid var(--ct-border-subtle);
+      gap: 2px;
+      overflow-x: auto;
     }
 
     .ct-subtab {
-      flex: 1;
-      min-width: 0;
-      height: 28px;
-      padding: 0 8px;
+      height: 26px;
+      padding: 0 10px;
       border: none;
       border-radius: 6px;
       background: transparent;
@@ -292,20 +292,20 @@
       line-height: 1;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
       transition: background var(--ct-duration-fast) var(--ct-ease-standard),
                   color var(--ct-duration-fast) var(--ct-ease-standard),
                   box-shadow var(--ct-duration-fast) var(--ct-ease-standard);
     }
 
-    .ct-subtab:hover {
+    .ct-subtab:hover:not([aria-selected="true"]) {
       color: var(--ct-text-primary);
     }
 
     .ct-subtab[aria-selected="true"] {
       background: var(--ct-bg-surface);
-      color: var(--ct-accent-text);
-      font-weight: var(--ct-font-semibold);
-      box-shadow: var(--ct-shadow-sm);
+      color: var(--ct-text-primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     }
 
     .ct-subpanel {
