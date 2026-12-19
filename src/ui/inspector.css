@@ -169,27 +169,73 @@
 
 .cti-box-actions {
   position: absolute;
-  top: 4px;
-  left: 4px;
+  top: -13px;
+  right: 10px;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--ct-bg-surface) 90%, transparent);
-  border: 1px solid var(--ct-border-default);
-  box-shadow: var(--ct-shadow-sm);
+  gap: 4px;
   pointer-events: auto;
   cursor: default;
 }
 
-.cti-box-actions .cti-role-toggle,
-.cti-box-actions .cti-remove {
-  height: 20px;
+.cti-box-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--ct-bg-subtle);
+  border: 1px solid var(--ct-border-subtle);
+  box-shadow: var(--ct-shadow-sm);
 }
 
-.cti-box-actions .cti-remove {
-  width: 20px;
+.cti-seg-btn {
+  all: unset;
+  cursor: pointer;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ct-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--ct-duration-fast) var(--ct-ease-standard),
+              color var(--ct-duration-fast) var(--ct-ease-standard),
+              box-shadow var(--ct-duration-fast) var(--ct-ease-standard);
+}
+
+.cti-seg-btn:hover:not([aria-checked="true"]) {
+  color: var(--ct-text-primary);
+}
+
+.cti-seg-btn[aria-checked="true"] {
+  background: var(--ct-bg-surface);
+  color: var(--ct-text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.cti-seg-btn:focus-visible {
+  outline: 2px solid var(--ct-accent-brand);
+  outline-offset: 1px;
+}
+
+.cti-box-actions .cti-box-remove {
+  width: 24px;
+  height: 24px;
+  background: var(--ct-bg-surface);
+  border: 1px solid var(--ct-border-subtle);
+  border-radius: 6px;
+  box-shadow: var(--ct-shadow-sm);
+}
+
+.cti-box-actions .cti-box-remove:hover {
+  background: var(--ct-bg-muted);
 }
 
 .cti-highlight {

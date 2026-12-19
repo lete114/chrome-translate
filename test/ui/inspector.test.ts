@@ -89,8 +89,9 @@ describe('scope inspector overlay', () => {
     const box = shadow.querySelector('.cti-selected-box') as HTMLElement
     expect(box).not.toBeNull()
     expect(box.querySelector('.cti-box-actions')).not.toBeNull()
-    expect(box.querySelector('.cti-box-include')).not.toBeNull()
-    expect(box.querySelector('.cti-box-exclude')).not.toBeNull()
+    expect(box.querySelectorAll('.cti-box-seg .cti-seg-btn')).toHaveLength(2)
+    expect(box.querySelector('.cti-box-include')?.getAttribute('aria-checked')).toBe('true')
+    expect(box.querySelector('.cti-box-exclude')?.getAttribute('aria-checked')).toBe('false')
     expect(box.querySelector('.cti-box-remove')).not.toBeNull()
     expect(shadow.querySelector('.cti-count-pill')?.textContent).toBe('1')
     expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.textContent).toContain('(1)')

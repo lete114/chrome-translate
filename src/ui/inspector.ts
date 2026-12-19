@@ -292,24 +292,31 @@ export class ScopeInspector {
 
       const actions = document.createElement('div')
       actions.className = 'cti-box-actions'
+      const roleGroup = document.createElement('div')
+      roleGroup.className = 'cti-box-seg'
+      roleGroup.setAttribute('role', 'radiogroup')
+      roleGroup.setAttribute('aria-label', t('scope_inspector_title'))
       const includeBtn = document.createElement('button')
       includeBtn.type = 'button'
-      includeBtn.className = `cti-role-toggle cti-box-include${entry.role === 'include' ? ' is-include is-active' : ''}`
+      includeBtn.className = `cti-seg-btn cti-box-include${entry.role === 'include' ? ' is-active' : ''}`
+      includeBtn.setAttribute('role', 'radio')
+      includeBtn.setAttribute('aria-checked', String(entry.role === 'include'))
       includeBtn.textContent = t('scope_inspector_include')
-      includeBtn.setAttribute('aria-pressed', String(entry.role === 'include'))
       includeBtn.addEventListener('click', (event) => {
         event.stopPropagation()
         this.setEntryRole(entry, 'include')
       })
       const excludeBtn = document.createElement('button')
       excludeBtn.type = 'button'
-      excludeBtn.className = `cti-role-toggle cti-box-exclude${entry.role === 'exclude' ? ' is-exclude is-active' : ''}`
+      excludeBtn.className = `cti-seg-btn cti-box-exclude${entry.role === 'exclude' ? ' is-active' : ''}`
+      excludeBtn.setAttribute('role', 'radio')
+      excludeBtn.setAttribute('aria-checked', String(entry.role === 'exclude'))
       excludeBtn.textContent = t('scope_inspector_exclude')
-      excludeBtn.setAttribute('aria-pressed', String(entry.role === 'exclude'))
       excludeBtn.addEventListener('click', (event) => {
         event.stopPropagation()
         this.setEntryRole(entry, 'exclude')
       })
+      roleGroup.append(includeBtn, excludeBtn)
       const removeBtn = document.createElement('button')
       removeBtn.type = 'button'
       removeBtn.className = 'cti-remove cti-box-remove'
@@ -320,7 +327,7 @@ export class ScopeInspector {
         event.stopPropagation()
         this.removeEntry(entry.id)
       })
-      actions.append(includeBtn, excludeBtn, removeBtn)
+      actions.append(roleGroup, removeBtn)
       box.appendChild(actions)
       layer.appendChild(box)
     }
