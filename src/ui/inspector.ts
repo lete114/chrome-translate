@@ -37,6 +37,7 @@ export class ScopeInspector {
   private highlightTag: HTMLElement | null = null
   private selectedLayer: HTMLElement | null = null
   private notice: HTMLElement | null = null
+  private hovered: Element | null = null
   private noticeText: HTMLElement | null = null
   private breadcrumb: HTMLElement | null = null
   private list: HTMLElement | null = null
@@ -68,9 +69,6 @@ export class ScopeInspector {
     const style = document.createElement('style')
     style.textContent = inspectorStyles
     shadow.appendChild(style)
-
-    const scrim = document.createElement('div')
-    scrim.className = 'cti-scrim'
 
     const selectedLayer = document.createElement('div')
     selectedLayer.className = 'cti-selected-layer'
@@ -143,7 +141,7 @@ export class ScopeInspector {
     list.className = 'cti-list'
     panel.append(panelHead, list)
 
-    shadow.append(scrim, selectedLayer, highlight, toolbar, panel)
+    shadow.append(selectedLayer, highlight, toolbar, panel)
     document.documentElement.appendChild(host)
 
     this.host = host
@@ -218,6 +216,7 @@ export class ScopeInspector {
     this.selectedLayer = null
     this.notice = null
     this.noticeText = null
+    this.hovered = null
     this.breadcrumb = null
     this.list = null
     this.countPill = null
@@ -290,6 +289,7 @@ export class ScopeInspector {
   }
 
   private setHovered(el: Element | null): void {
+    this.hovered = el
     if (!el || !this.highlight) {
       if (this.highlight) {
         this.highlight.style.display = 'none'
@@ -511,7 +511,6 @@ export class ScopeInspector {
   private onPointerMove = (event: PointerEvent): void => {
     if (this.isUiControlEvent(event)) {
       this.pointer = null
-      this.setHovered(null)
       return
     }
     this.pointer = { x: event.clientX, y: event.clientY }
@@ -562,6 +561,9 @@ export class ScopeInspector {
   }
 
   private onScroll = (): void => {
+    if (this.hovered) {
+      this.setHovered(this.hovered)
+    }
     this.renderSelectedBoxes()
     if (this.pointer) {
       this.scheduleFrame()

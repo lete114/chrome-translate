@@ -64,7 +64,7 @@ describe('scope inspector overlay', () => {
     return { onConfirm, onCancel, host, shadow }
   }
 
-  it('highlights the hovered element with a tag and scrim, ignoring its own toolbar', async () => {
+  it('highlights the hovered element with a tag and keeps the breadcrumb while over its own toolbar', async () => {
     const { shadow } = startInspector()
     const aside = document.querySelector('#side') as HTMLElement
     const { x, y } = pointOf(aside)
@@ -74,7 +74,7 @@ describe('scope inspector overlay', () => {
     const highlight = shadow.querySelector('.cti-highlight') as HTMLElement
     const targetRect = aside.getBoundingClientRect()
     const highlightRect = highlight.getBoundingClientRect()
-    expect(shadow.querySelector('.cti-scrim')).not.toBeNull()
+    expect(shadow.querySelector('.cti-scrim')).toBeNull()
     expect(highlight.style.display).not.toBe('none')
     expect(shadow.querySelector('.cti-highlight-tag')?.textContent).toContain('aside')
     expect(Math.abs(highlightRect.left - targetRect.left)).toBeLessThanOrEqual(2)
@@ -86,7 +86,8 @@ describe('scope inspector overlay', () => {
     const toolbarPoint = pointOf(toolbar)
     await mouseMove(toolbarPoint.x, toolbarPoint.y)
     await wait(60)
-    expect(highlight.style.display).toBe('none')
+    expect(highlight.style.display).toBe('block')
+    expect(shadow.querySelectorAll('.cti-crumb').length).toBeGreaterThan(0)
   })
 
   it('adds picks on click, blocks page click handlers, and avoids duplicates', async () => {
@@ -214,6 +215,10 @@ describe('scope inspector overlay', () => {
     const crumbs = [...shadow.querySelectorAll<HTMLButtonElement>('.cti-crumb')]
     const articleCrumb = crumbs.find(crumb => crumb.textContent?.includes('article#article'))
     expect(articleCrumb).toBeTruthy()
+    const crumbRect = articleCrumb!.getBoundingClientRect()
+    await mouseMove(crumbRect.left + crumbRect.width / 2, crumbRect.top + crumbRect.height / 2)
+    await wait(60)
+    expect(shadow.querySelectorAll('.cti-crumb').length).toBeGreaterThan(0)
     articleCrumb!.click()
     await wait(20)
     expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
