@@ -2095,6 +2095,7 @@
   gap: 0;
   max-height: 220px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--ct-border-subtle);
   border-radius: var(--ct-radius-control);
   background: var(--ct-bg-surface);
@@ -2218,6 +2219,106 @@
 
 .ct-scope-empty-desc {
   line-height: 1.5;
+}
+
+.ct-scope-sites {
+  margin-top: 16px;
+}
+
+.ct-scope-sites-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ct-scope-sites-title {
+  margin: 0;
+  font-size: var(--ct-text-xs);
+  font-weight: var(--ct-font-semibold);
+  color: var(--ct-text-secondary);
+}
+
+.ct-scope-sites-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-bg-muted);
+  color: var(--ct-text-secondary);
+  font-size: 11px;
+  font-weight: var(--ct-font-semibold);
+}
+
+.ct-scope-sites-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ct-border-subtle);
+  border-radius: var(--ct-radius-control);
+  background: var(--ct-bg-surface);
+}
+
+.ct-scope-sites-empty {
+  padding: 12px;
+  text-align: center;
+  color: var(--ct-text-tertiary);
+  font-size: var(--ct-text-xs);
+}
+
+.ct-scope-site-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--ct-border-subtle);
+}
+
+.ct-scope-site-row:last-child {
+  border-bottom: none;
+}
+
+.ct-scope-site-row.is-current {
+  background: var(--ct-bg-subtle);
+}
+
+.ct-scope-site-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ct-scope-site-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ct-scope-site-host {
+  font-family: var(--ct-font-mono);
+  font-size: 11px;
+  color: var(--ct-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-scope-site-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

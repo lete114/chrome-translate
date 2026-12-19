@@ -110,6 +110,8 @@ interface TranslateRefs {
   scopeWarning: HTMLElement
   scopeWarningText: HTMLElement
   scopeList: HTMLElement
+  scopeSitesList: HTMLElement
+  scopeSitesCount: HTMLElement
   scopeSelectBtn: HTMLButtonElement
   scopeResetBtn: HTMLButtonElement
   translateSubtabs: Map<TranslateSubTab, HTMLButtonElement>
@@ -252,6 +254,21 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
     }
     controller.removeScopeRuleEntry(btn.dataset.scopeRole as 'include' | 'exclude', btn.dataset.scopeId!)
   })
+  const scopeSitesCount = h('span', { class: 'ct-scope-sites-count' }, '0')
+  const scopeSitesList = h('div', { class: 'ct-scope-sites-list' })
+  scopeSitesList.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-scope-site-delete]')
+    if (!btn) {
+      return
+    }
+    controller.deleteScopeRuleForHost(btn.dataset.scopeSiteDelete!)
+  })
+  const scopeSitesSection = h(
+    'div',
+    { class: 'ct-scope-sites' },
+    h('div', { class: 'ct-scope-sites-head' }, h('h4', { 'class': 'ct-scope-sites-title', 'data-i18n': 'scope_all_sites' }), scopeSitesCount),
+    scopeSitesList,
+  )
   const scopeBlock = h(
     'div',
     { class: 'ct-scope-block' },
@@ -280,6 +297,7 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
     ),
     scopeWarning,
     scopeList,
+    scopeSitesSection,
   )
 
   const providerGroup = buildSegGroup('Active Provider', [
@@ -434,6 +452,8 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
     scopeWarning,
     scopeWarningText,
     scopeList,
+    scopeSitesList,
+    scopeSitesCount,
     scopeSelectBtn,
     scopeResetBtn,
     translateSubtabs,
@@ -1026,9 +1046,27 @@ export class AppView {
       return
     }
     const main = this.settings.main
-    if (!e.composedPath().includes(main)) {
+    const path = e.composedPath()
+    if (!path.includes(main)) {
       e.preventDefault()
       return
+    }
+    const innerScrollable = path.find((node): node is HTMLElement => {
+      if (!(node instanceof HTMLElement) || node === main) {
+        return false
+      }
+      const overflowY = getComputedStyle(node).overflowY
+      if (overflowY !== 'auto' && overflowY !== 'scroll') {
+        return false
+      }
+      return node.scrollHeight > node.clientHeight + 1
+    })
+    if (innerScrollable) {
+      const innerAtTop = innerScrollable.scrollTop <= 0
+      const innerAtBottom = innerScrollable.scrollTop + innerScrollable.clientHeight >= innerScrollable.scrollHeight - 1
+      if ((e.deltaY < 0 && !innerAtTop) || (e.deltaY > 0 && !innerAtBottom)) {
+        return
+      }
     }
     const noScroll = main.scrollHeight <= main.clientHeight
     const atTop = main.scrollTop <= 0
@@ -1555,6 +1593,47 @@ export class AppView {
         }
         for (const entry of scopeRule.exclude) {
           addItem('exclude', entry)
+        }
+      }
+    }
+
+    const allRules = scope.allRules ?? []
+    tr.scopeSitesCount.textContent = String(allRules.length)
+    const sitesSignature = [
+      locale,
+      scope.key,
+      ...allRules.map(rule => `${rule.key}:${rule.mode}:${rule.include.length}:${rule.exclude.length}:${rule.updatedAt}`),
+    ].join('|')
+    if (tr.scopeSitesList.dataset.signature !== sitesSignature) {
+      tr.scopeSitesList.dataset.signature = sitesSignature
+      clear(tr.scopeSitesList)
+      if (allRules.length === 0) {
+        tr.scopeSitesList.appendChild(h('div', { class: 'ct-scope-sites-empty' }, t('scope_sites_empty')))
+      }
+      else {
+        for (const rule of allRules) {
+          const isCurrent = rule.key === scope.key
+          const row = h('div', { 'class': `ct-scope-site-row${isCurrent ? ' is-current' : ''}`, 'data-scope-site': rule.key })
+          const main = h('div', { class: 'ct-scope-site-main' })
+          const top = h('div', { class: 'ct-scope-site-top' })
+          top.appendChild(h('span', { class: 'ct-scope-site-host' }, rule.key))
+          if (isCurrent) {
+            top.appendChild(h('span', { class: 'ct-scope-badge ct-scope-badge-include' }, t('scope_current_badge')))
+          }
+          const meta = h('div', { class: 'ct-scope-site-meta' })
+          meta.appendChild(h('span', { class: `ct-scope-mode-pill${rule.mode === 'custom' ? ' is-custom' : ''}` }, t(rule.mode === 'custom' ? 'scope_mode_custom' : 'scope_mode_all')))
+          meta.appendChild(h('span', { class: 'ct-scope-stat' }, h('span', { class: 'ct-scope-stat-dot is-include' }), t('scope_include'), ' ', String(rule.include.length)))
+          meta.appendChild(h('span', { class: 'ct-scope-stat' }, h('span', { class: 'ct-scope-stat-dot is-exclude' }), t('scope_exclude'), ' ', String(rule.exclude.length)))
+          main.append(top, meta)
+          const removeBtn = h('button', {
+            'type': 'button',
+            'class': 'ct-btn ct-btn-danger-ghost ct-btn-icon ct-scope-remove',
+            'data-scope-site-delete': rule.key,
+            'aria-label': t('scope_delete_site'),
+            'title': t('scope_delete_site'),
+          }, icon('close'))
+          row.append(main, removeBtn)
+          tr.scopeSitesList.appendChild(row)
         }
       }
     }

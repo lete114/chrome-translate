@@ -13,8 +13,8 @@ import { downloadManager, requiredPackLanguages } from '../core/downloads'
 import { LANGUAGE_PACK_CODES } from '../core/languagePacks'
 import { ChromeTranslator } from '../core/provider/chrome'
 import { OpenAITranslator } from '../core/provider/openai'
-import { createEmptyScopeRule, createScopeEntry, normalizeScopeRule, removeScopeEntry, resolveScope } from '../core/scope/rule'
-import { deleteScopeRule, getCurrentScopeKey, loadScopeRule, saveScopeRule } from '../core/scope/store'
+import { createEmptyScopeRule, createScopeEntry, isScopeRuleEmpty, normalizeScopeRule, removeScopeEntry, resolveScope } from '../core/scope/rule'
+import { deleteScopeRule, getCurrentScopeKey, loadScopeRule, loadScopeRuleStore, saveScopeRule } from '../core/scope/store'
 import { normalizeLanguageTag } from '../core/translator'
 import { useTranslate } from '../hooks/useTranslate'
 import { useWatchUrlChange } from '../hooks/useWatchUrlChange'
@@ -27,6 +27,12 @@ import { ScopeInspector } from './inspector'
 
 export type SettingsTab = 'translate' | 'general' | 'downloads' | 'cache' | 'logs'
 export type TranslateSubTab = 'basic' | 'bilingual' | 'scope' | 'provider'
+
+function loadSavedScopeRules(): ScopeRule[] {
+  return Object.values(loadScopeRuleStore().rules)
+    .filter(rule => !isScopeRuleEmpty(rule))
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+}
 export type ModelAvailability = ChromeAvailability | 'unknown'
 export type PackFilter = 'all' | 'downloaded' | 'not_downloaded'
 export type SelectionPhase = 'hidden' | 'button' | 'popover'
@@ -60,6 +66,7 @@ export interface ScopeState {
   key: string
   rule: ScopeRule
   resolved: ResolvedScope | null
+  allRules: ScopeRule[]
   wasTranslatedBeforeInspector: boolean
 }
 
@@ -147,6 +154,7 @@ export class AppController {
     this.lastDownloadSignature = initialDownloads.map(task => `${task.id}:${task.status}`).join('|')
     const scopeKey = getCurrentScopeKey()
     const scopeRule = loadScopeRule(scopeKey)
+    const allScopeRules = loadSavedScopeRules()
     this.state = {
       config,
       uiLocale: config.uiLocale,
@@ -201,6 +209,7 @@ export class AppController {
         key: scopeKey,
         rule: scopeRule,
         resolved: null,
+        allRules: allScopeRules,
         wasTranslatedBeforeInspector: false,
       },
     }
@@ -592,6 +601,7 @@ export class AppController {
     this.state.scope.key = key
     this.state.scope.rule = rule
     this.state.scope.resolved = resolve ? resolveScope(normalizeScopeRule(rule, document), document) : null
+    this.state.scope.allRules = loadSavedScopeRules()
     this.notify()
   }
 
@@ -609,11 +619,35 @@ export class AppController {
       return false
     }
     this.state.scope.resolved = resolveScope(this.state.scope.rule, document)
+    this.state.scope.allRules = loadSavedScopeRules()
     this.notify()
     if (restart) {
       this.restartTranslationIfActive()
     }
     return true
+  }
+
+  deleteScopeRuleForHost(key: string): void {
+    try {
+      deleteScopeRule(key)
+    }
+    catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      logger.error(`Failed to delete scope rule: ${msg}`)
+      this.showToast(t('scope_save_failed'))
+      return
+    }
+    this.state.scope.allRules = loadSavedScopeRules()
+    const currentKey = this.state.scope.key || getCurrentScopeKey()
+    if (key === currentKey) {
+      const empty = createEmptyScopeRule(currentKey)
+      this.state.scope.rule = empty
+      this.state.scope.resolved = resolveScope(empty, document)
+      this.notify()
+      this.restartTranslationIfActive()
+      return
+    }
+    this.notify()
   }
 
   removeScopeRuleEntry(role: 'include' | 'exclude', id: string): void {
@@ -651,6 +685,7 @@ export class AppController {
     const empty = createEmptyScopeRule(key)
     this.state.scope.rule = empty
     this.state.scope.resolved = resolveScope(empty, document)
+    this.state.scope.allRules = loadSavedScopeRules()
     this.notify()
     this.restartTranslationIfActive()
   }
@@ -1135,6 +1170,7 @@ export class AppController {
     this.state.scope.key = key
     this.state.scope.rule = rule
     this.state.scope.resolved = resolveScope(normalizeScopeRule(rule, document), document)
+    this.state.scope.allRules = loadSavedScopeRules()
     this.notify()
     if (this.state.activeTab === 'downloads') {
       void this.refreshModelStatus()

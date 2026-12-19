@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cdp } from 'vitest/browser'
 import { createEmptyScopeRule, createScopeEntry, mergeScopeEntries } from '../../src/core/scope/rule'
 import { buildLocator } from '../../src/core/scope/selector'
-import { getCurrentScopeKey, loadScopeRule } from '../../src/core/scope/store'
+import { getCurrentScopeKey, loadScopeRule, saveScopeRule } from '../../src/core/scope/store'
 import { mountFixture } from './fixture'
 
 interface CDPSession {
@@ -148,6 +148,58 @@ describe('translation scope settings UI', () => {
     expect(q('[data-scope-count-include]').textContent).toBe('0')
     expect(q('[data-scope-count-exclude]').textContent).toBe('1')
     expect(q('.ct-scope-list').querySelector(`[data-scope-role="exclude"][data-scope-id="${exclude.id}"]`)).toBeTruthy()
+  })
+
+  it('lists all saved site rules and deletes another site rule', async () => {
+    const { controller, q } = await setup()
+    const key = getCurrentScopeKey()
+    let rule = createEmptyScopeRule(key)
+    rule = mergeScopeEntries(rule, [entryFor('#scope-a', 'Article')], 'include', document)
+    controller.applyScopeRule(rule, false)
+    const other = createEmptyScopeRule('other.example.com')
+    other.mode = 'custom'
+    other.include = [createScopeEntry({ selector: '#other', fingerprint: { tag: 'div' } }, 'Other area')]
+    saveScopeRule(other)
+
+    controller.openSettings('translate')
+    controller.setTranslateSubTab('scope')
+    await wait(20)
+
+    expect(q('.ct-scope-sites-count').textContent).toBe('2')
+    const rows = [...q('.ct-scope-sites-list').querySelectorAll('.ct-scope-site-row')]
+    expect(rows).toHaveLength(2)
+    const otherRow = rows.find(row => row.textContent?.includes('other.example.com'))!
+    expect(otherRow.querySelector('.ct-scope-mode-pill')?.textContent).toBe('Custom areas')
+    expect(otherRow.textContent).toContain('Include 1')
+    expect(otherRow.textContent).toContain('Exclude 0')
+
+    q<HTMLButtonElement>('.ct-scope-sites-list [data-scope-site-delete="other.example.com"]').click()
+    await wait(20)
+    expect(loadScopeRule('other.example.com').include).toHaveLength(0)
+    expect(q('.ct-scope-sites-count').textContent).toBe('1')
+    expect(q('.ct-scope-sites-list').textContent).not.toContain('other.example.com')
+  })
+
+  it('scrolls the scope list with the wheel inside settings', async () => {
+    const { controller, q } = await setup()
+    const key = getCurrentScopeKey()
+    let rule = createEmptyScopeRule(key)
+    for (let i = 0; i < 16; i++) {
+      rule = mergeScopeEntries(rule, [createScopeEntry({ selector: `.item-${i}`, fingerprint: { tag: 'div' } }, `Item ${i}`)], 'include', document)
+    }
+    controller.applyScopeRule(rule, false)
+    controller.openSettings('translate')
+    controller.setTranslateSubTab('scope')
+    await wait(30)
+    const list = q<HTMLElement>('.ct-scope-list')
+    list.scrollIntoView({ block: 'center' })
+    await wait(30)
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
+    const rect = list.getBoundingClientRect()
+    const session = cdp() as unknown as CDPSession
+    await session.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: rect.left + rect.width / 2, y: rect.top + 40, deltaX: 0, deltaY: 300 })
+    await wait(120)
+    expect(list.scrollTop).toBeGreaterThan(0)
   })
 
   it('asks for confirmation before resetting the site rule', async () => {
