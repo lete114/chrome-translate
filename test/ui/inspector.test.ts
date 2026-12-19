@@ -64,7 +64,7 @@ describe('scope inspector overlay', () => {
     return { onConfirm, onCancel, host, shadow }
   }
 
-  it('highlights the hovered element with a tag and keeps the breadcrumb while over its own toolbar', async () => {
+  it('highlights the hovered element and keeps the floating bar while over its controls', async () => {
     const { shadow } = startInspector()
     const aside = document.querySelector('#side') as HTMLElement
     const { x, y } = pointOf(aside)
@@ -75,6 +75,7 @@ describe('scope inspector overlay', () => {
     const targetRect = aside.getBoundingClientRect()
     const highlightRect = highlight.getBoundingClientRect()
     expect(shadow.querySelector('.cti-scrim')).toBeNull()
+    expect(shadow.querySelector('.cti-panel')).toBeNull()
     expect(highlight.style.display).not.toBe('none')
     expect(shadow.querySelector('.cti-highlight-tag')?.textContent).toContain('aside')
     expect(Math.abs(highlightRect.left - targetRect.left)).toBeLessThanOrEqual(2)
@@ -82,15 +83,19 @@ describe('scope inspector overlay', () => {
     expect(Math.abs(highlightRect.width - targetRect.width)).toBeLessThanOrEqual(2)
     expect(Math.abs(highlightRect.height - targetRect.height)).toBeLessThanOrEqual(2)
 
-    const toolbar = shadow.querySelector('.cti-toolbar') as HTMLElement
-    const toolbarPoint = pointOf(toolbar)
-    await mouseMove(toolbarPoint.x, toolbarPoint.y)
+    await clickAt(x, y)
     await wait(60)
-    expect(highlight.style.display).toBe('block')
+    const bar = shadow.querySelector('.cti-floating-bar') as HTMLElement
+    expect(bar.classList.contains('cti-hidden')).toBe(false)
+    expect(shadow.querySelectorAll('.cti-crumb').length).toBeGreaterThan(0)
+    const barRect = bar.getBoundingClientRect()
+    await mouseMove(barRect.left + 10, barRect.top + 10)
+    await wait(60)
+    expect(bar.classList.contains('cti-hidden')).toBe(false)
     expect(shadow.querySelectorAll('.cti-crumb').length).toBeGreaterThan(0)
   })
 
-  it('adds picks on click, blocks page click handlers, and avoids duplicates', async () => {
+  it('adds picks on click, blocks page click handlers, and activates existing picks', async () => {
     const { shadow } = startInspector()
     const aside = document.querySelector('#side') as HTMLElement
     const pageClick = vi.fn()
@@ -100,35 +105,48 @@ describe('scope inspector overlay', () => {
     await clickAt(x, y)
     await wait(60)
     expect(pageClick).not.toHaveBeenCalled()
-    const items = shadow.querySelectorAll('.cti-item')
-    expect(items).toHaveLength(1)
-    expect(items[0]!.textContent).toContain('aside#side')
-    expect(shadow.querySelector('.cti-item-sel')?.textContent).toBe('#side')
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(1)
+    expect(shadow.querySelector('.cti-selected-tag')?.textContent).toContain('aside')
     expect(shadow.querySelector('.cti-count-pill')?.textContent).toBe('1')
     expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.textContent).toContain('(1)')
-    expect(shadow.querySelector('.cti-clear')?.classList.contains('cti-hidden')).toBe(false)
-    expect(shadow.querySelector('.cti-selected-box[data-role="include"]')).not.toBeNull()
+    expect(shadow.querySelector('.cti-floating-bar')?.classList.contains('cti-hidden')).toBe(false)
 
     await clickAt(x, y)
     await wait(60)
-    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(1)
     expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.disabled).toBe(false)
   })
 
-  it('clears staged picks from the panel header', async () => {
-    const { shadow } = startInspector()
-    const aside = document.querySelector('#side') as HTMLElement
-    const { x, y } = pointOf(aside)
+  it('replaces the active selection in place when clicking an ancestor breadcrumb', async () => {
+    const { shadow, onConfirm } = startInspector()
+    const para = document.querySelector('#para') as HTMLElement
+    const article = document.querySelector('#article') as HTMLElement
+    const { x, y } = pointOf(para)
+
     await clickAt(x, y)
     await wait(60)
-    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(1)
+    expect(shadow.querySelector('.cti-selected-tag')?.textContent).toContain('p')
 
-    ;(shadow.querySelector('.cti-clear') as HTMLButtonElement).click()
+    const articleCrumb = [...shadow.querySelectorAll<HTMLButtonElement>('.cti-crumb')]
+      .find(crumb => crumb.textContent?.includes('article#article'))
+    expect(articleCrumb).toBeTruthy()
+    const barRect = (shadow.querySelector('.cti-floating-bar') as HTMLElement).getBoundingClientRect()
+    await mouseMove(barRect.left + 10, barRect.top + 10)
+    await wait(60)
+    expect(shadow.querySelectorAll('.cti-crumb').length).toBeGreaterThan(0)
+    articleCrumb!.click()
+    await wait(40)
+
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(1)
+    expect(shadow.querySelector('.cti-selected-tag')?.textContent).toContain('article')
+    expect(shadow.querySelector('.cti-count-pill')?.textContent).toBe('1')
+    expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.textContent).toContain('(1)')
+
+    ;(shadow.querySelector('.cti-confirm') as HTMLButtonElement).click()
     await wait(20)
-    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(0)
-    expect(shadow.querySelector('.cti-count-pill')?.textContent).toBe('0')
-    expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.disabled).toBe(true)
-    expect(shadow.querySelector('.cti-selected-box')).toBeNull()
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onConfirm.mock.calls[0]![0][0]!.element).toBe(article)
   })
 
   it('normalizes include picks, supports role toggle and remove, and confirms', async () => {
@@ -139,20 +157,21 @@ describe('scope inspector overlay', () => {
 
     await clickAt(x, y)
     await wait(60)
-    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(1)
+    expect(shadow.querySelector('.cti-selected-tag')?.textContent).toContain('p')
 
-    const toggle = shadow.querySelector('[data-role-toggle]') as HTMLButtonElement
-    toggle.click()
+    ;(shadow.querySelector('.cti-bar-exclude') as HTMLButtonElement).click()
     await wait(20)
-    expect(shadow.querySelector('.cti-item')?.getAttribute('data-role')).toBe('exclude')
-    expect(shadow.querySelector('.cti-selected-box[data-role="exclude"]')).not.toBeNull()
-    ;(shadow.querySelector('[data-role-toggle]') as HTMLButtonElement).click()
+    expect(shadow.querySelector('.cti-selected-box')?.getAttribute('data-role')).toBe('exclude')
+    expect(shadow.querySelector('.cti-selected-tag')?.textContent).toContain('span')
+    ;(shadow.querySelector('.cti-bar-include') as HTMLButtonElement).click()
     await wait(20)
-    expect(shadow.querySelector('.cti-item')?.getAttribute('data-role')).toBe('include')
+    expect(shadow.querySelector('.cti-selected-box')?.getAttribute('data-role')).toBe('include')
 
-    ;(shadow.querySelector('[data-remove]') as HTMLButtonElement).click()
+    ;(shadow.querySelector('.cti-bar-remove') as HTMLButtonElement).click()
     await wait(20)
-    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(0)
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(0)
+    expect(shadow.querySelector('.cti-floating-bar')?.classList.contains('cti-hidden')).toBe(true)
     expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.disabled).toBe(true)
 
     await clickAt(x, y)
@@ -176,12 +195,37 @@ describe('scope inspector overlay', () => {
     const { x, y } = pointOf(span)
     await clickAt(x, y)
     await wait(60)
-    ;(shadow.querySelector('[data-role-toggle]') as HTMLButtonElement).click()
+    ;(shadow.querySelector('.cti-bar-exclude') as HTMLButtonElement).click()
     await wait(20)
     ;(shadow.querySelector('.cti-confirm') as HTMLButtonElement).click()
     await wait(20)
     expect(onConfirm).toHaveBeenCalledTimes(1)
     expect(onConfirm.mock.calls[0]![0][0]!.element).toBe(span)
+  })
+
+  it('supports multiple picks and removing the active one', async () => {
+    const { shadow, onConfirm } = startInspector()
+    const aside = document.querySelector('#side') as HTMLElement
+    const para = document.querySelector('#para') as HTMLElement
+    const asidePoint = pointOf(aside)
+    const paraPoint = pointOf(para)
+
+    await clickAt(paraPoint.x, paraPoint.y)
+    await wait(60)
+    await clickAt(asidePoint.x, asidePoint.y)
+    await wait(60)
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(2)
+    expect(shadow.querySelector('.cti-count-pill')?.textContent).toBe('2')
+
+    ;(shadow.querySelector('.cti-bar-remove') as HTMLButtonElement).click()
+    await wait(20)
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(1)
+    expect(shadow.querySelector('.cti-count-pill')?.textContent).toBe('1')
+    ;(shadow.querySelector('.cti-confirm') as HTMLButtonElement).click()
+    await wait(20)
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onConfirm.mock.calls[0]![0]).toHaveLength(1)
+    expect(onConfirm.mock.calls[0]![0][0]!.element).toBe(para)
   })
 
   it('cancels on Escape without changing picks and stops page key handlers', async () => {
@@ -192,7 +236,7 @@ describe('scope inspector overlay', () => {
     const { x, y } = pointOf(aside)
     await clickAt(x, y)
     await wait(60)
-    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(1)
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     await wait(20)
@@ -204,38 +248,25 @@ describe('scope inspector overlay', () => {
     document.removeEventListener('keydown', pageKey)
   })
 
-  it('adds an ancestor from the breadcrumb and rejects iframe picks', async () => {
+  it('shows iframe notice without adding picks and confirms the existing selection', async () => {
     const { shadow, onConfirm } = startInspector()
-    const article = document.querySelector('#article') as HTMLElement
     const para = document.querySelector('#para') as HTMLElement
-    const { x, y } = pointOf(para)
-    await mouseMove(x, y)
-    await wait(60)
-
-    const crumbs = [...shadow.querySelectorAll<HTMLButtonElement>('.cti-crumb')]
-    const articleCrumb = crumbs.find(crumb => crumb.textContent?.includes('article#article'))
-    expect(articleCrumb).toBeTruthy()
-    const crumbRect = articleCrumb!.getBoundingClientRect()
-    await mouseMove(crumbRect.left + crumbRect.width / 2, crumbRect.top + crumbRect.height / 2)
-    await wait(60)
-    expect(shadow.querySelectorAll('.cti-crumb').length).toBeGreaterThan(0)
-    articleCrumb!.click()
-    await wait(20)
-    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
-
     const frame = document.querySelector('#frame') as HTMLElement
+    const paraPoint = pointOf(para)
     const framePoint = pointOf(frame)
+
+    await clickAt(paraPoint.x, paraPoint.y)
+    await wait(60)
     await clickAt(framePoint.x, framePoint.y)
     await wait(60)
     expect(shadow.querySelector('.cti-notice')?.classList.contains('cti-hidden')).toBe(false)
     expect(shadow.querySelector('.cti-notice')?.textContent).toContain('iframe')
-    expect(shadow.querySelector('.cti-hint')?.textContent).not.toContain('iframe')
-    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(1)
 
     ;(shadow.querySelector('.cti-confirm') as HTMLButtonElement).click()
     await wait(20)
     expect(onConfirm).toHaveBeenCalledTimes(1)
-    expect(onConfirm.mock.calls[0]![0][0]!.element).toBe(article)
+    expect(onConfirm.mock.calls[0]![0][0]!.element).toBe(para)
   })
 
   it('applies the requested theme to the inspector host', () => {

@@ -1,6 +1,6 @@
 import type { DownloadTask } from '../core/downloads'
 import type { BilingualStyle, Config } from './config'
-import type { LogFilter, PackFilter, SettingsTab } from './controller'
+import type { LogFilter, PackFilter, SettingsTab, TranslateSubTab } from './controller'
 import type { ResolvedLocale, UiLocale } from './i18n'
 import { requiredPackLanguages, translatorTaskId } from '../core/downloads'
 import { LANGUAGE_PACK_CODES } from '../core/languagePacks'
@@ -112,6 +112,8 @@ interface TranslateRefs {
   scopeList: HTMLElement
   scopeSelectBtn: HTMLButtonElement
   scopeResetBtn: HTMLButtonElement
+  translateSubtabs: Map<TranslateSubTab, HTMLButtonElement>
+  translateSubPanels: Record<TranslateSubTab, HTMLElement>
   providerGroup: HTMLDivElement
   providerCard: HTMLDivElement
   apiKeyInput: HTMLInputElement
@@ -322,7 +324,95 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
 
   const providerCard = h('div', { class: 'ct-provider-card' }, h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-api-key', 'data-i18n': 'api_key' }), h('div', { class: 'ct-input-icon-wrap' }, apiKeyInput, toggleKeyBtn)), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-base-url', 'data-i18n': 'base_url' }), baseUrlInput)), h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-model', 'data-i18n': 'model' }), buildSelectWrap(modelSelect)), h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:8px;' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-temp', 'data-i18n': 'temperature' }), temperatureInput), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-max-tokens', 'data-i18n': 'max_tokens' }), maxTokensInput))), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-prompt', 'data-i18n': 'system_prompt' }), promptInput))
 
-  const el = h('div', { 'class': 'ct-panel-translate', 'role': 'tabpanel', 'aria-labelledby': 'ct-tab-translate' }, h('div', { class: 'ct-section-head' }, h('h3', { 'class': 'ct-section-title', 'data-i18n': 'sec_translation' }), h('p', { 'class': 'ct-section-desc', 'data-i18n': 'sec_translation_desc' })), h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-src-lang', 'data-i18n': 'src_lang' }), buildSelectWrap(srcSelect)), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-dst-lang', 'data-i18n': 'dst_lang' }), buildSelectWrap(dstSelect))), h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'trans_mode' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'trans_mode_desc' })), modeGroup.el), h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'disp_mode' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'disp_mode_desc' })), displayGroup.el), bilingualBlock, h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'sel_trans' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'sel_trans_desc' })), selectionSwitch), h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'batch_size' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'batch_size_desc' })), batchInput), scopeBlock, h('div', { class: 'ct-divider' }), h('div', { class: 'ct-section-head' }, h('h3', { 'class': 'ct-section-title', 'data-i18n': 'sec_provider' }), h('p', { 'class': 'ct-section-desc', 'data-i18n': 'sec_provider_desc' })), h('div', { class: 'ct-row', style: 'margin-bottom:0;' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'active_provider' })), providerGroup.el), providerCard)
+  const subtabDefs: Array<{ value: TranslateSubTab, i18n: string }> = [
+    { value: 'basic', i18n: 'subtab_basic' },
+    { value: 'bilingual', i18n: 'subtab_bilingual' },
+    { value: 'scope', i18n: 'subtab_scope' },
+    { value: 'provider', i18n: 'subtab_provider' },
+  ]
+  const translateSubtabs = new Map<TranslateSubTab, HTMLButtonElement>()
+  const subtabBar = h('div', { 'class': 'ct-subtabs', 'role': 'tablist', 'aria-label': 'Translate Sections' })
+  for (const item of subtabDefs) {
+    const button = h('button', {
+      'type': 'button',
+      'class': 'ct-subtab',
+      'role': 'tab',
+      'id': `ct-subtab-${item.value}`,
+      'aria-selected': item.value === 'basic' ? 'true' : 'false',
+      'aria-controls': `ct-subpanel-${item.value}`,
+      'tabIndex': item.value === 'basic' ? 0 : -1,
+      'data-translate-tab': item.value,
+      'data-i18n': item.i18n,
+    })
+    button.addEventListener('click', () => controller.setTranslateSubTab(item.value))
+    translateSubtabs.set(item.value, button)
+    subtabBar.appendChild(button)
+  }
+  subtabBar.addEventListener('keydown', (e) => {
+    const buttons = Array.from(subtabBar.querySelectorAll<HTMLButtonElement>('.ct-subtab'))
+    const rootNode = subtabBar.getRootNode() as ShadowRoot
+    const active = (rootNode.activeElement ?? document.activeElement) as HTMLButtonElement | null
+    const idx = active ? buttons.indexOf(active) : -1
+    if (idx === -1) {
+      return
+    }
+    let next = -1
+    if (e.key === 'ArrowRight') {
+      next = (idx + 1) % buttons.length
+    }
+    else if (e.key === 'ArrowLeft') {
+      next = (idx - 1 + buttons.length) % buttons.length
+    }
+    else if (e.key === 'Home') {
+      next = 0
+    }
+    else if (e.key === 'End') {
+      next = buttons.length - 1
+    }
+    if (next !== -1) {
+      e.preventDefault()
+      buttons[next].focus()
+      controller.setTranslateSubTab(buttons[next].dataset.translateTab as TranslateSubTab)
+    }
+  })
+
+  const basicPanel = h(
+    'div',
+    { 'class': 'ct-subpanel', 'id': 'ct-subpanel-basic', 'role': 'tabpanel', 'aria-labelledby': 'ct-subtab-basic' },
+    h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-src-lang', 'data-i18n': 'src_lang' }), buildSelectWrap(srcSelect)), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-dst-lang', 'data-i18n': 'dst_lang' }), buildSelectWrap(dstSelect))),
+    h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'trans_mode' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'trans_mode_desc' })), modeGroup.el),
+    h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'disp_mode' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'disp_mode_desc' })), displayGroup.el),
+    h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'sel_trans' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'sel_trans_desc' })), selectionSwitch),
+    h('div', { class: 'ct-row' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'batch_size' }), h('div', { 'class': 'ct-row-sub', 'data-i18n': 'batch_size_desc' })), batchInput),
+  )
+  const bilingualPanel = h(
+    'div',
+    { 'class': 'ct-subpanel hidden', 'id': 'ct-subpanel-bilingual', 'role': 'tabpanel', 'aria-labelledby': 'ct-subtab-bilingual' },
+    bilingualBlock,
+  )
+  const scopePanel = h(
+    'div',
+    { 'class': 'ct-subpanel hidden', 'id': 'ct-subpanel-scope', 'role': 'tabpanel', 'aria-labelledby': 'ct-subtab-scope' },
+    scopeBlock,
+  )
+  const providerPanel = h(
+    'div',
+    { 'class': 'ct-subpanel hidden', 'id': 'ct-subpanel-provider', 'role': 'tabpanel', 'aria-labelledby': 'ct-subtab-provider' },
+    h('div', { class: 'ct-section-head' }, h('h3', { 'class': 'ct-section-title', 'data-i18n': 'sec_provider' }), h('p', { 'class': 'ct-section-desc', 'data-i18n': 'sec_provider_desc' })),
+    h('div', { class: 'ct-row', style: 'margin-bottom:0;' }, h('div', { class: 'ct-row-info' }, h('div', { 'class': 'ct-row-title', 'data-i18n': 'active_provider' })), providerGroup.el),
+    providerCard,
+  )
+
+  const el = h(
+    'div',
+    { 'class': 'ct-panel-translate', 'role': 'tabpanel', 'aria-labelledby': 'ct-tab-translate' },
+    h('div', { class: 'ct-section-head' }, h('h3', { 'class': 'ct-section-title', 'data-i18n': 'sec_translation' }), h('p', { 'class': 'ct-section-desc', 'data-i18n': 'sec_translation_desc' })),
+    subtabBar,
+    basicPanel,
+    bilingualPanel,
+    scopePanel,
+    providerPanel,
+  )
 
   return {
     el,
@@ -346,6 +436,8 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
     scopeList,
     scopeSelectBtn,
     scopeResetBtn,
+    translateSubtabs,
+    translateSubPanels: { basic: basicPanel, bilingual: bilingualPanel, scope: scopePanel, provider: providerPanel },
     providerGroup: providerGroup.el,
     providerCard,
     apiKeyInput,
@@ -1358,6 +1450,14 @@ export class AppView {
     // Translate panel
     const tr = s.translate
     const locale = this.controller.resolvedLocale
+    for (const [subTab, button] of tr.translateSubtabs) {
+      const selected = subTab === state.translateSubTab
+      button.setAttribute('aria-selected', String(selected))
+      button.tabIndex = selected ? 0 : -1
+    }
+    for (const [subTab, panel] of Object.entries(tr.translateSubPanels)) {
+      setHidden(panel, subTab !== state.translateSubTab)
+    }
     const fromOptions = [{ label: t('language_auto'), value: 'auto' }, ...LANGUAGES.map(l => ({ label: languageName(l.value, locale), value: l.value }))]
     const toOptions = LANGUAGES.map(l => ({ label: languageName(l.value, locale), value: l.value }))
     optionList(tr.srcSelect, fromOptions, config.language.from, value => languageName(value, locale))

@@ -260,10 +260,60 @@
     .ct-focus:focus-visible,
     .ct-btn:focus-visible,
     .ct-tab:focus-visible,
+    .ct-subtab:focus-visible,
     .ct-switch:focus-visible,
     .ct-seg-btn:focus-visible {
       outline: 2px solid var(--ct-accent-brand);
       outline-offset: 2px;
+    }
+
+    .ct-subtabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0 0 14px;
+      padding: 3px;
+      border-radius: var(--ct-radius-control);
+      background: var(--ct-bg-subtle);
+      border: 1px solid var(--ct-border-subtle);
+    }
+
+    .ct-subtab {
+      flex: 1;
+      min-width: 0;
+      height: 28px;
+      padding: 0 8px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ct-text-secondary);
+      font-size: var(--ct-text-xs);
+      font-weight: var(--ct-font-medium);
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--ct-duration-fast) var(--ct-ease-standard),
+                  color var(--ct-duration-fast) var(--ct-ease-standard),
+                  box-shadow var(--ct-duration-fast) var(--ct-ease-standard);
+    }
+
+    .ct-subtab:hover {
+      color: var(--ct-text-primary);
+    }
+
+    .ct-subtab[aria-selected="true"] {
+      background: var(--ct-bg-surface);
+      color: var(--ct-accent-text);
+      font-weight: var(--ct-font-semibold);
+      box-shadow: var(--ct-shadow-sm);
+    }
+
+    .ct-subpanel {
+      display: block;
+    }
+
+    .ct-subpanel.hidden {
+      display: none;
     }
 
     /* Buttons */

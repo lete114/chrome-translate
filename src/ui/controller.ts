@@ -26,6 +26,7 @@ import { resolveLocale, setLocale, t } from './i18n'
 import { ScopeInspector } from './inspector'
 
 export type SettingsTab = 'translate' | 'general' | 'downloads' | 'cache' | 'logs'
+export type TranslateSubTab = 'basic' | 'bilingual' | 'scope' | 'provider'
 export type ModelAvailability = ChromeAvailability | 'unknown'
 export type PackFilter = 'all' | 'downloaded' | 'not_downloaded'
 export type SelectionPhase = 'hidden' | 'button' | 'popover'
@@ -96,6 +97,7 @@ export interface AppState {
   config: Config
   uiLocale: UiLocale
   activeTab: SettingsTab
+  translateSubTab: TranslateSubTab
   settingsOpen: boolean
   cacheSearch: string
   cacheSort: 'freq' | 'recent'
@@ -148,6 +150,7 @@ export class AppController {
       config,
       uiLocale: config.uiLocale,
       activeTab: 'translate',
+      translateSubTab: 'basic',
       settingsOpen: false,
       cacheSearch: '',
       cacheSort: 'freq',
@@ -1119,6 +1122,11 @@ export class AppController {
     }
   }
 
+  setTranslateSubTab(tab: TranslateSubTab): void {
+    this.state.translateSubTab = tab
+    this.notify()
+  }
+
   async setLanguage(target: 'from' | 'to', value: string): Promise<void> {
     this.state.config.language = { ...this.state.config.language, [target]: value }
     if (target === 'from') {
@@ -1283,6 +1291,7 @@ export class AppController {
         }
         this.state.ball.translated = false
         this.state.ball.busy = false
+        this.state.translateSubTab = 'basic'
         this.state.models = { list: [], loading: false, error: '' }
         this.state.apiKeyVisible = false
         this.state.uiLocale = defaults.uiLocale

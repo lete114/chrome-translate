@@ -164,6 +164,9 @@
 }
 
 .cti-selected-tag {
+  all: unset;
+  cursor: pointer;
+  pointer-events: auto;
   position: absolute;
   top: -11px;
   left: 10px;
@@ -177,12 +180,21 @@
   white-space: nowrap;
 }
 
+.cti-selected-tag:focus-visible {
+  outline: 2px solid var(--ct-accent-brand);
+  outline-offset: 2px;
+}
+
 .cti-selected-box[data-role="include"] .cti-selected-tag {
   background: var(--ct-scope-include-border);
 }
 
 .cti-selected-box[data-role="exclude"] .cti-selected-tag {
   background: var(--ct-scope-exclude-border);
+}
+
+.cti-selected-box.is-active {
+  box-shadow: 0 0 0 3px var(--ct-focus-ring);
 }
 
 .cti-highlight {
@@ -420,46 +432,6 @@
   flex-shrink: 0;
 }
 
-.cti-panel {
-  position: fixed;
-  top: 132px;
-  right: 16px;
-  width: 280px;
-  max-height: calc(100vh - 148px);
-  z-index: 20;
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--ct-radius-panel);
-  background: var(--ct-bg-surface);
-  border: 1px solid var(--ct-border-default);
-  box-shadow: var(--ct-shadow-md);
-  overflow: hidden;
-  cursor: default;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--ct-text-primary);
-}
-
-.cti-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--ct-border-subtle);
-  background: var(--ct-bg-subtle);
-  flex-shrink: 0;
-}
-
-.cti-panel-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ct-text-primary);
-}
-
 .cti-count-pill {
   padding: 1px 6px;
   border-radius: var(--ct-radius-full);
@@ -469,78 +441,36 @@
   font-weight: 600;
 }
 
-.cti-clear {
-  all: unset;
-  cursor: pointer;
-  box-sizing: border-box;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 4px;
-  font-size: 11px;
-  color: var(--ct-text-secondary);
-}
-
-.cti-clear:hover {
-  background: var(--ct-bg-muted);
-  color: var(--ct-text-primary);
-}
-
-.cti-clear:focus-visible {
-  outline: 2px solid var(--ct-accent-brand);
-  outline-offset: 1px;
-}
-
-.cti-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  overflow-y: auto;
-}
-
-.cti-empty {
-  padding: 18px 12px;
-  text-align: center;
-  color: var(--ct-text-tertiary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.cti-item {
+.cti-floating-bar {
+  position: fixed;
+  z-index: 30;
+  pointer-events: auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: 8px 9px;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 6px 8px;
   border-radius: var(--ct-radius-control);
-  background: var(--ct-bg-subtle);
-  border: 1px solid var(--ct-border-subtle);
+  background: var(--ct-bg-surface);
+  border: 1px solid var(--ct-border-default);
+  box-shadow: var(--ct-shadow-md);
+  cursor: default;
 }
 
-.cti-item-main {
-  flex: 1;
+.cti-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.cti-item-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ct-text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.cti-breadcrumb::-webkit-scrollbar {
+  display: none;
 }
 
-.cti-item-sel {
-  font-family: var(--ct-font-mono);
-  font-size: 10px;
-  color: var(--ct-text-tertiary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cti-item-controls {
+.cti-bar-actions {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -574,6 +504,10 @@
   color: var(--ct-scope-exclude-badge-text);
 }
 
+.cti-role-toggle.is-active {
+  border-color: currentColor;
+}
+
 .cti-role-toggle:focus-visible,
 .cti-remove:focus-visible {
   outline: 2px solid var(--ct-accent-brand);
@@ -604,7 +538,7 @@
 }
 
 .cti-toolbar,
-.cti-panel {
+.cti-floating-bar {
   cursor: default;
 }
 
@@ -622,13 +556,9 @@
     display: none;
   }
 
-  .cti-panel {
-    top: auto;
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
-    width: auto;
-    max-height: 200px;
+  .cti-floating-bar {
+    max-width: calc(100vw - 24px);
+    flex-wrap: wrap;
   }
 }
 

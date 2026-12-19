@@ -161,6 +161,38 @@ describe('ui interactions', () => {
     expect(q('.ct-backdrop').classList.contains('hidden')).toBe(true)
   })
 
+  it('switches translate internal tabs via click and keyboard', async () => {
+    const { controller, q, qa } = await setup()
+    controller.state.settingsOpen = true
+    controller.setTab('translate')
+    await wait(20)
+
+    const subtabs = qa<HTMLButtonElement>('.ct-subtab')
+    expect(subtabs).toHaveLength(4)
+    expect(controller.state.translateSubTab).toBe('basic')
+    expect(q('#ct-subpanel-basic').classList.contains('hidden')).toBe(false)
+    expect(q('#ct-subpanel-bilingual').classList.contains('hidden')).toBe(true)
+    expect(q('#ct-subpanel-scope').classList.contains('hidden')).toBe(true)
+    expect(q('#ct-subpanel-provider').classList.contains('hidden')).toBe(true)
+
+    q('#ct-subtab-provider').click()
+    await wait(20)
+    expect(controller.state.translateSubTab).toBe('provider')
+    expect(q('#ct-subpanel-provider').classList.contains('hidden')).toBe(false)
+    expect(q('#ct-subpanel-basic').classList.contains('hidden')).toBe(true)
+    expect(q('#ct-subtab-provider').getAttribute('aria-selected')).toBe('true')
+    expect(q('#ct-subtab-provider').tabIndex).toBe(0)
+    expect(q('#ct-subtab-basic').tabIndex).toBe(-1)
+
+    q('#ct-subtab-provider').focus()
+    q('#ct-subtab-provider').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(controller.state.translateSubTab).toBe('basic')
+    expect(q('#ct-subtab-basic').getAttribute('aria-selected')).toBe('true')
+    q('#ct-subtab-basic').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+    expect(controller.state.translateSubTab).toBe('provider')
+    expect(q('#ct-subtab-provider').getAttribute('aria-selected')).toBe('true')
+  })
+
   it('switches theme and interface language from General settings and persists config', async () => {
     const { mounted, controller, q } = await setup()
     controller.state.settingsOpen = true
@@ -224,6 +256,9 @@ describe('ui interactions', () => {
 
   it('switches bilingual style presets, custom CSS, preview and visibility', async () => {
     const { controller, q, qa } = await setup()
+    controller.state.settingsOpen = true
+    controller.setTranslateSubTab('bilingual')
+    await wait(20)
     const { instance } = makeFakeRenderer(controller)
     ;(instance as any).setBilingualStyle = vi.fn()
 
@@ -251,11 +286,13 @@ describe('ui interactions', () => {
     expect(controller.state.config.bilingualCustomCss).toBe('color: #123456;\nborder-left-color: #7c3aed;')
     expect((instance as any).setBilingualStyle).toHaveBeenLastCalledWith('custom', 'color: #123456;\nborder-left-color: #7c3aed;')
     expect((gmStore.get('ct-config') as any).bilingualCustomCss).toBe('color: #123456;\nborder-left-color: #7c3aed;')
+    await waitFor(() => getComputedStyle(q('.ct-bilingual-preview-translation')).color === 'rgb(18, 52, 86)')
     expect(getComputedStyle(q('.ct-bilingual-preview-translation')).color).toBe('rgb(18, 52, 86)')
     expect(getComputedStyle(q('.ct-bilingual-preview-translation')).borderLeftColor).toBe('rgb(124, 58, 237)')
 
     // Clearing and selecting custom again restores the default declaration block.
     changeValue(textarea, 'color: red;', 'input')
+    await waitFor(() => getComputedStyle(q('.ct-bilingual-preview-translation')).color === 'rgb(255, 0, 0)')
     expect(getComputedStyle(q('.ct-bilingual-preview-translation')).color).toBe('rgb(255, 0, 0)')
     changeValue(textarea, '', 'input')
     expect(controller.state.config.bilingualCustomCss).toBe('')
@@ -264,6 +301,7 @@ describe('ui interactions', () => {
     styleBtns[4].click()
     expect(textarea.value).toBe('color: #5b6470;\nborder-left-color: #7c3aed;')
     expect(controller.state.config.bilingualCustomCss).toBe('color: #5b6470;\nborder-left-color: #7c3aed;')
+    await waitFor(() => getComputedStyle(q('.ct-bilingual-preview-translation')).color === 'rgb(91, 100, 112)')
     expect(getComputedStyle(q('.ct-bilingual-preview-translation')).color).toBe('rgb(91, 100, 112)')
 
     controller.setDisplayMode('replace')
@@ -339,6 +377,9 @@ describe('ui interactions', () => {
 
   it('handles provider, OpenAI fields, API key visibility and model fetch', async () => {
     const { controller, q, qa } = await setup({ provider: 'chrome' })
+    controller.state.settingsOpen = true
+    controller.setTranslateSubTab('provider')
+    await wait(20)
     const providerBtns = qa<HTMLButtonElement>('.ct-provider-card ~ * [data-val]').length ? [] : qa<HTMLButtonElement>('.ct-row [data-val="openai"]')
     providerBtns[0].click()
     expect(controller.state.config.provider).toBe('openai')
@@ -375,6 +416,7 @@ describe('ui interactions', () => {
   it('applies a translucent blurred header only while settings content is scrolled', async () => {
     const { controller, q } = await setup()
     controller.state.settingsOpen = true
+    controller.setTranslateSubTab('provider')
     controller.notify()
     await wait(30)
 

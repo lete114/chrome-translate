@@ -69,6 +69,7 @@ describe('translation scope settings UI', () => {
   it('shows the current host, whole-page mode, and select/reset controls', async () => {
     const { controller, root, q } = await setup()
     controller.openSettings('translate')
+    controller.setTranslateSubTab('scope')
     await wait(20)
 
     expect(q('.ct-scope-block')).toBeTruthy()
@@ -96,6 +97,7 @@ describe('translation scope settings UI', () => {
     rule = mergeScopeEntries(rule, [entryFor('#scope-b', 'Sidebar')], 'exclude', document)
     controller.applyScopeRule(rule, false)
     controller.openSettings('translate')
+    controller.setTranslateSubTab('scope')
     await wait(20)
 
     expect(q('[data-scope-mode]').textContent).toBe('Custom areas')
@@ -132,6 +134,7 @@ describe('translation scope settings UI', () => {
     rule = mergeScopeEntries(rule, [exclude], 'exclude', document)
     controller.applyScopeRule(rule, false)
     controller.openSettings('translate')
+    controller.setTranslateSubTab('scope')
     await wait(20)
 
     const removeInclude = q('.ct-scope-list').querySelector(`[data-scope-role="include"][data-scope-id="${include.id}"]`) as HTMLButtonElement
@@ -154,6 +157,7 @@ describe('translation scope settings UI', () => {
     rule = mergeScopeEntries(rule, [entryFor('#scope-a', 'Article body')], 'include', document)
     controller.applyScopeRule(rule, false)
     controller.openSettings('translate')
+    controller.setTranslateSubTab('scope')
     await wait(20)
 
     expect(q('.ct-scope-reset').classList.contains('hidden')).toBe(false)

@@ -205,7 +205,7 @@ describe('controller scope inspector integration', () => {
     const rect = article.getBoundingClientRect()
     await clickAt(rect.left + rect.width / 2, rect.top + rect.height / 2)
     await wait(60)
-    expect(shadow.querySelectorAll('.cti-item')).toHaveLength(1)
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(1)
     ;(shadow.querySelector('.cti-confirm') as HTMLButtonElement).click()
     await wait(30)
 
