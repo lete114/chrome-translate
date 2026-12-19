@@ -237,12 +237,16 @@ export class ScopeInspector {
     })
   }
 
+  private isSelectedElement(el: Element): boolean {
+    return this.pending.some(entry => entry.pick.element === el || entry.rawElement === el)
+  }
+
   private updateHoverFromPointer(): void {
     if (!this.pointer) {
       return
     }
     const target = this.resolveTargetAt(this.pointer.x, this.pointer.y)
-    this.setHovered(target)
+    this.setHovered(target && !this.isSelectedElement(target) ? target : null)
     this.renderSelectedBoxes()
   }
 
@@ -437,6 +441,7 @@ export class ScopeInspector {
   private onPointerMove = (event: PointerEvent): void => {
     if (this.isUiControlEvent(event)) {
       this.pointer = null
+      this.setHovered(null)
       return
     }
     this.pointer = { x: event.clientX, y: event.clientY }

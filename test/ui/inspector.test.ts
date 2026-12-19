@@ -97,6 +97,34 @@ describe('scope inspector overlay', () => {
     expect(shadow.querySelector<HTMLButtonElement>('.cti-confirm')!.textContent).toContain('(1)')
   })
 
+  it('hides hover preview over a selected element and its actions, but previews children', async () => {
+    const { shadow } = startInspector()
+    const aside = document.querySelector('#side') as HTMLElement
+    const asidePoint = pointOf(aside)
+
+    await clickAt(asidePoint.x, asidePoint.y)
+    await wait(60)
+    const highlight = shadow.querySelector('.cti-highlight') as HTMLElement
+    expect(shadow.querySelectorAll('.cti-selected-box')).toHaveLength(1)
+
+    await mouseMove(asidePoint.x, asidePoint.y)
+    await wait(60)
+    expect(highlight.style.display).toBe('none')
+
+    const includeBtn = shadow.querySelector('.cti-box-include') as HTMLElement
+    const btnPoint = pointOf(includeBtn)
+    await mouseMove(btnPoint.x, btnPoint.y)
+    await wait(60)
+    expect(highlight.style.display).toBe('none')
+
+    const para = document.querySelector('#para') as HTMLElement
+    const paraPoint = pointOf(para)
+    await mouseMove(paraPoint.x, paraPoint.y)
+    await wait(60)
+    expect(highlight.style.display).toBe('block')
+    expect(shadow.querySelector('.cti-highlight-tag')?.textContent).toContain('p')
+  })
+
   it('adds picks on click, blocks page click handlers, and avoids duplicates', async () => {
     const { shadow } = startInspector()
     const aside = document.querySelector('#side') as HTMLElement
