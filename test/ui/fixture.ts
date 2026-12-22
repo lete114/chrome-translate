@@ -1,3 +1,4 @@
+import type { RuleList } from '@web-content-scope/core'
 import type { Config } from '../../src/ui/config'
 import type { LFUCache } from '../../src/utils/LFUCache'
 import { downloadManager } from '../../src/core/downloads'
@@ -76,13 +77,13 @@ export const PROTO_CONFIG: Partial<Config> = {
   },
 }
 
-export async function mountFixture(overrides: Partial<Config> = {}) {
+export async function mountFixture(overrides: Partial<Config> = {}, options: { wcsRuleLists?: RuleList[] } = {}) {
   resetGM()
   downloadManager.clear()
   logger.clear()
   document.documentElement.lang = 'en'
   const config = normalizeConfig({ ...PROTO_CONFIG, ...overrides })
-  const mounted = mountUI({ config })
+  const mounted = mountUI({ config, wcsRuleLists: options.wcsRuleLists })
   await new Promise(resolve => setTimeout(resolve, 20))
   const { controller } = mounted
   controller.state.cache = createFakeCache()

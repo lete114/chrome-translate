@@ -103,7 +103,8 @@ export class TextExtractor {
       'option',
     ]
 
-    while (current && current !== document.body) {
+    const body = element.ownerDocument?.body
+    while (current && current !== body) {
       const tagName = current.tagName.toLowerCase()
       if (paragraphElements.includes(tagName)) {
         return current
@@ -366,8 +367,9 @@ export class TextExtractor {
     // Generate path-based identifier
     const path = []
     let current = element
+    const body = element.ownerDocument?.body
 
-    while (current && current !== document.body) {
+    while (current && current !== body) {
       const tagName = current.tagName.toLowerCase()
       const siblings = Array.from(current.parentElement?.children || []).filter(
         el => el.tagName.toLowerCase() === tagName,
@@ -415,7 +417,8 @@ export class TextExtractor {
     excludeSelectors: string[],
     scopeFilter?: (parent: HTMLElement) => boolean,
   ) {
-    return document.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT, {
+    const doc = rootElement.ownerDocument ?? document
+    return doc.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
         const parent = (node as Text).parentElement
         if (!parent) {

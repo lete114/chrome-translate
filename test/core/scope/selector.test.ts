@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   buildElementLabel,
-  buildLocator,
+  buildWcsLocators,
   isStableClass,
   isStableId,
   normalizeIncludeElement,
-  resolveLocator,
-  scoreFingerprint,
 } from '../../../src/core/scope/selector'
 
 describe('scope selector', () => {
@@ -21,12 +19,11 @@ describe('scope selector', () => {
   it('prefers a unique stable id and skips unstable ids', () => {
     document.body.innerHTML = '<main><article id="article-main"><p>Text</p></article></main>'
     const el = document.querySelector('#article-main')!
-    const locator = buildLocator(el)
+    const locators = buildWcsLocators(el)
 
-    expect(locator).not.toBeNull()
-    expect(locator!.selector).toBe('#article-main')
-    expect(locator!.fingerprint.tag).toBe('article')
-    expect(locator!.fingerprint.id).toBe('article-main')
+    expect(locators).not.toBeNull()
+    expect(locators![0]).toEqual({ name: 'primary', type: 'css', value: '#article-main' })
+    expect(locators!.every(locator => locator.type === 'css')).toBe(true)
     expect(isStableId('article-main')).toBe(true)
     expect(isStableId(':r1:')).toBe(false)
     expect(isStableId('12345')).toBe(false)
@@ -37,31 +34,31 @@ describe('scope selector', () => {
   it('does not use an unstable id in the generated selector', () => {
     document.body.innerHTML = '<article id=":r1:"><p>Text</p></article>'
     const el = document.querySelector('article')!
-    const locator = buildLocator(el)!
+    const locators = buildWcsLocators(el)!
+    const primary = locators[0]!
 
-    expect(locator.selector).not.toContain(':r1:')
-    expect(document.querySelectorAll(locator.selector)).toHaveLength(1)
-    expect(document.querySelector(locator.selector)).toBe(el)
+    expect(primary.value).not.toContain(':r1:')
+    expect(document.querySelectorAll(primary.value)).toHaveLength(1)
+    expect(document.querySelector(primary.value)).toBe(el)
   })
 
   it('uses a unique data-testid and escapes attribute values', () => {
     document.body.innerHTML = '<div><section data-testid=\'hero"1\\2\'><p>Text</p></section></div>'
     const el = document.querySelector('section')!
-    const locator = buildLocator(el)!
+    const locators = buildWcsLocators(el)!
+    const primary = locators[0]!
 
-    expect(locator.selector.startsWith('[data-testid=')).toBe(true)
-    expect(locator.fingerprint.testId).toBe('hero"1\\2')
-    expect(document.querySelectorAll(locator.selector)).toHaveLength(1)
-    expect(document.querySelector(locator.selector)).toBe(el)
+    expect(primary.value.startsWith('[data-testid=')).toBe(true)
+    expect(document.querySelectorAll(primary.value)).toHaveLength(1)
+    expect(document.querySelector(primary.value)).toBe(el)
   })
 
   it('builds selectors from stable classes and filters hashed classes', () => {
     document.body.innerHTML = '<div class="css-1a2b3c sc-abc"><article class="article-body">Text</article></div>'
     const el = document.querySelector('article')!
-    const locator = buildLocator(el)!
+    const locators = buildWcsLocators(el)!
 
-    expect(locator.selector).toBe('article.article-body')
-    expect(locator.fingerprint.classes).toEqual(['article-body'])
+    expect(locators[0]!.value).toBe('article.article-body')
     expect(isStableClass('article-body')).toBe(true)
     expect(isStableClass('css-1a2b3c')).toBe(false)
     expect(isStableClass('sc-abc')).toBe(false)
@@ -69,61 +66,74 @@ describe('scope selector', () => {
 
     document.body.innerHTML = '<div class="css-1a2b3c sc-abc">Only hashed</div>'
     const hashed = document.querySelector('div')!
-    const hashedLocator = buildLocator(hashed)!
-    expect(hashedLocator.selector).not.toContain('css-1a2b3c')
-    expect(hashedLocator.selector).not.toContain('sc-abc')
+    const hashedLocators = buildWcsLocators(hashed)!
+    expect(hashedLocators[0]!.value).not.toContain('css-1a2b3c')
+    expect(hashedLocators[0]!.value).not.toContain('sc-abc')
   })
 
   it('falls back to nth-of-type when duplicate siblings cannot be distinguished by class', () => {
     document.body.innerHTML = '<main><div class="card">first</div><div class="card">second</div></main>'
     const second = document.querySelectorAll('div.card')[1]!
-    const locator = buildLocator(second)!
+    const locators = buildWcsLocators(second)!
+    const primary = locators[0]!
 
-    expect(locator.selector).toContain(':nth-of-type(2)')
-    expect(document.querySelectorAll(locator.selector)).toHaveLength(1)
-    expect(document.querySelector(locator.selector)).toBe(second)
+    expect(primary.value).toContain(':nth-of-type(2)')
+    expect(document.querySelectorAll(primary.value)).toHaveLength(1)
+    expect(document.querySelector(primary.value)).toBe(second)
   })
 
-  it('resolves ok, moved, ambiguous, lost and invalid selectors', () => {
-    document.body.innerHTML = '<article id="original" class="post"><p>Hello</p></article>'
-    const original = document.querySelector('article')!
-    const locator = buildLocator(original)!
-    expect(resolveLocator(locator).status).toBe('ok')
-    expect(resolveLocator(locator).element).toBe(original)
-    expect(scoreFingerprint(original, locator.fingerprint)).toBeGreaterThanOrEqual(0.7)
-
-    document.body.innerHTML = '<section id="original" class="other"><p>Hello</p></section>'
-    const moved = resolveLocator(locator)
-    expect(moved.status).toBe('moved')
-    expect(moved.score).toBe(0)
-
-    document.body.innerHTML = '<p class="dup">one</p><p class="dup">two</p>'
-    expect(resolveLocator({ selector: '.dup', fingerprint: { tag: 'p' } }).status).toBe('ambiguous')
-    expect(resolveLocator({ selector: '.missing', fingerprint: { tag: 'p' } }).status).toBe('lost')
-    expect(resolveLocator({ selector: 'div[', fingerprint: { tag: 'div' } }).status).toBe('invalid-selector')
-  })
-
-  it('tries fallback selectors when the primary selector no longer matches', () => {
-    document.body.innerHTML = '<article class="post fallback">Text</article>'
+  it('returns ordered primary and fallback locators', () => {
+    document.body.innerHTML = '<main><article id="post" class="article-body"><p>Text</p></article></main>'
     const el = document.querySelector('article')!
-    const result = resolveLocator({
-      selector: '#gone',
-      fallbacks: ['article.post.fallback'],
-      fingerprint: { tag: 'article' },
-    })
+    const locators = buildWcsLocators(el)!
 
-    expect(result.status).toBe('ok')
-    expect(result.element).toBe(el)
+    expect(locators.length).toBeGreaterThan(1)
+    expect(locators.map(locator => locator.name)).toEqual(['primary', 'fallback-1', ...locators.slice(2).map((_, index) => `fallback-${index + 2}`)])
+    expect(new Set(locators.map(locator => locator.value)).size).toBe(locators.length)
   })
 
-  it('reports ambiguous when the primary selector matches multiple elements even if a fallback is unique', () => {
-    document.body.innerHTML = '<article id="target" class="post">A</article>'
-    const el = document.querySelector('#target')!
-    const locator = buildLocator(el)!
-    expect(locator.fallbacks?.length).toBeGreaterThan(0)
+  it('builds root-relative locators for shadow DOM elements without stable hints', () => {
+    const host = document.createElement('div')
+    host.id = 'shadow-host'
+    const shadow = host.attachShadow({ mode: 'open' })
+    shadow.innerHTML = '<div><span><em>Text</em></span></div>'
+    document.body.appendChild(host)
+    const em = shadow.querySelector('em')!
+    const locators = buildWcsLocators(em)
+    expect(locators).not.toBeNull()
+    expect(shadow.querySelectorAll(locators![0]!.value)).toHaveLength(1)
+    expect(shadow.querySelector(locators![0]!.value)).toBe(em)
+    host.remove()
+  })
 
-    document.body.innerHTML = '<article id="target" class="post">A</article><article id="target" class="post">B</article>'
-    expect(resolveLocator(locator).status).toBe('ambiguous')
+  it('builds locators for deeply nested elements beyond twelve levels', () => {
+    const host = document.createElement('div')
+    host.id = 'deep-host'
+    const shadow = host.attachShadow({ mode: 'open' })
+    let html = '<span>Deep text</span>'
+    for (let i = 0; i < 20; i++) {
+      html = `<div>${html}</div>`
+    }
+    shadow.innerHTML = html
+    document.body.appendChild(host)
+    const span = shadow.querySelector('span')!
+    const locators = buildWcsLocators(span)
+    expect(locators).not.toBeNull()
+    expect(shadow.querySelectorAll(locators![0]!.value)).toHaveLength(1)
+    expect(shadow.querySelector(locators![0]!.value)).toBe(span)
+
+    document.body.innerHTML = html
+    const mainSpan = document.querySelector('span')!
+    const mainLocators = buildWcsLocators(mainSpan)
+    expect(mainLocators).not.toBeNull()
+    expect(document.querySelectorAll(mainLocators![0]!.value)).toHaveLength(1)
+    expect(document.querySelector(mainLocators![0]!.value)).toBe(mainSpan)
+    host.remove()
+  })
+
+  it('returns null for detached elements', () => {
+    const el = document.createElement('article')
+    expect(buildWcsLocators(el)).toBeNull()
   })
 
   it('normalizes inline include targets to the nearest block container', () => {

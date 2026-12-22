@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@web-content-scope/core':
+        specifier: file:../../../OpenSource/Web/WCS/packages/core
+        version: file:../../../OpenSource/Web/WCS/packages/core
       tinydateformat2:
         specifier: ^1.0.0
         version: 1.0.0
@@ -656,6 +659,9 @@ packages:
 
   '@vue/shared@3.5.19':
     resolution: {integrity: sha512-IhXCOn08wgKrLQxRFKKlSacWg4Goi1BolrdEeLYn6tgHjJNXVrWJ5nzoxZqNwl5p88aLlQ8LOaoMa3AYvaKJ/Q==}
+
+  '@web-content-scope/core@file:../../../OpenSource/Web/WCS/packages/core':
+    resolution: {directory: ../../../OpenSource/Web/WCS/packages/core, type: directory}
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -2660,6 +2666,8 @@ snapshots:
       '@vue/shared': 3.5.19
 
   '@vue/shared@3.5.19': {}
+
+  '@web-content-scope/core@file:../../../OpenSource/Web/WCS/packages/core': {}
 
   acorn-jsx@5.3.2(acorn@8.15.0):
     dependencies:

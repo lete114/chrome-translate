@@ -625,3 +625,30 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+.ct-area-toolbar {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition:
+    opacity var(--ct-duration-normal) var(--ct-ease-standard),
+    transform var(--ct-duration-normal) var(--ct-ease-standard);
+}
+
+.ct-area-toolbar.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ct-area-actions .cti-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ct-area-actions .cti-btn:disabled:hover {
+  background: transparent;
+  color: var(--ct-text-secondary);
+}
+
+.ct-area-icon-btn {
+  padding: 0 8px;
+}

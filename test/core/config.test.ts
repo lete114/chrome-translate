@@ -5,6 +5,9 @@ describe('config defaults', () => {
   it('provides a default custom bilingual CSS declaration block', () => {
     expect(DEFAULT_BILINGUAL_CUSTOM_CSS).toBe('color: #5b6470;\nborder-left-color: #7c3aed;')
     const config = normalizeConfig({})
+    expect(config.openai.baseUrl).toBe('')
+    expect(config.openai.model).toBe('')
+    expect(config.openai.apiKey).toBe('')
     expect(config.bilingualStyle).toBe('accent')
     expect(config.bilingualCustomCss).toBe(DEFAULT_BILINGUAL_CUSTOM_CSS)
 

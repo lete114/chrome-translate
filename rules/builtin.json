@@ -1,0 +1,71 @@
+{
+  "format": "wcs/1.0-draft",
+  "meta": {
+    "id": "org.web-content-scope.builtin",
+    "version": "1.0.0",
+    "title": "Built-in WCS Rules",
+    "description": "Built-in WCS rules for Wikipedia and GitHub"
+  },
+  "matches": [
+    {
+      "id": "wikipedia",
+      "include": [
+        {
+          "protocol": "https",
+          "hostname": "*.wikipedia.org",
+          "pathname": "/wiki/*"
+        }
+      ]
+    },
+    {
+      "id": "github",
+      "include": [
+        {
+          "protocol": "https",
+          "hostname": "github.com",
+          "pathname": "/*"
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "name": "wikipedia-article-title",
+      "match": "wikipedia",
+      "semantics": ["document-title"],
+      "locators": [
+        { "name": "title-first-heading", "type": "css", "value": "#firstHeading" },
+        { "name": "title-mw-first-heading", "type": "css", "value": "h1.mw-first-heading" }
+      ]
+    },
+    {
+      "name": "wikipedia-article",
+      "match": "wikipedia",
+      "semantics": ["article", "main-content"],
+      "locators": [
+        { "name": "body-parser-output", "type": "css", "value": "#mw-content-text .mw-parser-output" },
+        { "name": "body-content-text", "type": "css", "value": "#mw-content-text" }
+      ]
+    },
+    {
+      "name": "github-markdown",
+      "match": "github",
+      "semantics": ["article", "main-content"],
+      "locators": [
+        { "name": "readme-markdown", "type": "css", "value": "article.markdown-body" },
+        { "name": "readme-entry-content", "type": "css", "value": ".markdown-body.entry-content" },
+        { "name": "comment-body", "type": "css", "value": ".comment-body.markdown-body" },
+        { "name": "markdown-body", "type": "css", "value": ".markdown-body" }
+      ]
+    },
+    {
+      "name": "github-title",
+      "match": "github",
+      "semantics": ["document-title"],
+      "locators": [
+        { "name": "issue-pr-title", "type": "css", "value": "h1[data-component=\"Heading\"]" },
+        { "name": "readme-title", "type": "css", "value": "article.markdown-body h1" }
+      ]
+    }
+  ]
+}

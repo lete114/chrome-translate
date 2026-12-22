@@ -605,7 +605,19 @@
         border-radius var(--ct-duration-fast) var(--ct-ease-standard),
         box-shadow var(--ct-duration-normal) var(--ct-ease-standard),
         transform var(--ct-duration-normal) var(--ct-ease-standard),
+        translate var(--ct-duration-normal) var(--ct-ease-standard),
         opacity var(--ct-duration-fast) var(--ct-ease-standard);
+      translate: 0 0;
+    }
+
+    .ct-fab[data-area-hidden="true"] {
+      translate: 100% 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .ct-fab[data-side="left"][data-area-hidden="true"] {
+      translate: -100% 0;
     }
 
     .ct-fab[data-vdir="up"] {
@@ -2321,8 +2333,375 @@
   flex-wrap: wrap;
 }
 
+.ct-wcs-row {
+  align-items: flex-start;
+}
+
+.ct-wcs-row .ct-scope-site-top {
+  justify-content: space-between;
+}
+
+.ct-wcs-url-input {
+  height: 30px;
+  font-size: 12px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ct-icon-download {
     animation: none !important;
   }
+}
+
+/* Scope rule cards and dialog */
+.ct-scope-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.ct-scope-add {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ct-scope-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ct-scope-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--ct-border-subtle);
+  border-radius: 12px;
+  background: var(--ct-bg-surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ct-scope-card:hover {
+  border-color: var(--ct-border-default);
+  background: var(--ct-bg-subtle);
+}
+
+.ct-scope-card:focus-visible {
+  outline: 2px solid var(--ct-accent-solid);
+  outline-offset: 1px;
+}
+
+.ct-scope-card-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.ct-scope-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ct-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-scope-card-desc {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ct-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-scope-card-meta {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--ct-text-tertiary);
+}
+
+.ct-scope-card > .ct-switch {
+  flex-shrink: 0;
+}
+
+.ct-scope-dialog-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ct-scope-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ct-scope-dialog-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ct-scope-dialog-name,
+.ct-scope-dialog-value {
+  font-size: 13px;
+  color: var(--ct-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-scope-interval-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ct-text-secondary);
+}
+
+.ct-scope-interval-row .ct-input {
+  width: 120px;
+}
+
+.ct-scope-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.ct-scope-dialog-spacer {
+  flex: 1;
+}
+
+.ct-input.is-readonly {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.ct-scope-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ct-scope-card-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ct-accent-tint);
+  color: var(--ct-accent-text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.ct-scope-card-error {
+  color: var(--ct-error-text);
+}
+
+.ct-scope-card-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ct-scope-card-chevron {
+  display: inline-flex;
+  color: var(--ct-text-tertiary);
+}
+
+.ct-scope-dialog-list {
+  max-height: 280px;
+}
+
+.ct-scope-field-hint {
+  font-size: 11px;
+  color: var(--ct-text-tertiary);
+}
+
+.ct-scope-dialog-name {
+  font-size: 13px;
+  color: var(--ct-text-primary);
+  padding: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-scope-updated-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ct-border-subtle);
+  border-radius: 8px;
+  background: var(--ct-bg-subtle);
+}
+
+.ct-scope-updated-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ct-scope-updated-main .ct-field-label {
+  margin: 0;
+}
+
+.ct-scope-refresh-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.ct-scope-delete-btn {
+  color: var(--ct-error-text);
+}
+
+.ct-scope-delete-btn:hover {
+  background: var(--ct-error-bg);
+}
+
+.ct-scope-local-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ct-border-subtle);
+}
+
+.ct-scope-local-row:last-child {
+  border-bottom: none;
+}
+
+.ct-scope-local-host {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--ct-font-mono);
+  font-size: 13px;
+  color: var(--ct-text-primary);
+}
+
+.ct-scope-local-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ct-scope-local-pages {
+  font-size: 12px;
+  color: var(--ct-text-tertiary);
+  white-space: nowrap;
+}
+
+.ct-scope-local-delete {
+  color: var(--ct-text-tertiary);
+}
+
+.ct-scope-local-delete:hover {
+  color: var(--ct-error-text);
+  background: var(--ct-error-bg);
+}
+
+.ct-scope-dialog-list {
+  max-height: 280px;
+  border-radius: 10px;
+}
+
+.ct-scope-label-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ct-scope-label-row .ct-field-label {
+  margin: 0;
+}
+
+.ct-scope-dialog-footer {
+  margin: 8px -20px -20px;
+  padding: 12px 20px 20px;
+  border-top: 1px solid var(--ct-border-subtle);
+}
+
+.ct-scope-dialog input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.ct-scope-dialog input[type="number"]::-webkit-outer-spin-button,
+.ct-scope-dialog input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.ct-fab-scope[data-active="true"] {
+  background: var(--ct-accent-brand);
+  color: #ffffff;
+}
+
+.ct-fab-scope[data-active="true"]:hover {
+  background: #00b0a3;
+  color: #ffffff;
+}
+
+.ct-fab-scope:disabled {
+  opacity: 0;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+.ct-fab:not([data-dragging="true"]):not([data-hover-suppressed="true"]):hover .ct-fab-scope:disabled,
+.ct-fab:not([data-dragging="true"]):has(:focus-visible) .ct-fab-scope:disabled,
+.ct-fab[data-expanded="true"] .ct-fab-scope:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.ct-model-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ct-model-row .ct-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ct-provider-fetch {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ct-provider-model-error {
+  margin-top: 5px;
+  color: var(--ct-error-text);
+}
+
+.ct-model-row .ct-select {
+  flex: 1;
+  min-width: 0;
 }

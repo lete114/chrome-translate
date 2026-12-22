@@ -11,9 +11,41 @@ export interface IOpenAIConfig {
   maxTokens: number
 }
 
+interface ResponsesPayload {
+  output_text?: unknown
+  output?: unknown
+}
+
+function extractOutputText(data: ResponsesPayload): string | null {
+  if (typeof data.output_text === 'string') {
+    return data.output_text
+  }
+  if (!Array.isArray(data.output)) {
+    return null
+  }
+  for (const item of data.output) {
+    if (!item || typeof item !== 'object') {
+      continue
+    }
+    const content = (item as { content?: unknown }).content
+    if (!Array.isArray(content)) {
+      continue
+    }
+    for (const part of content) {
+      if (!part || typeof part !== 'object') {
+        continue
+      }
+      const typed = part as { type?: unknown, text?: unknown }
+      if (typed.type === 'output_text' && typeof typed.text === 'string') {
+        return typed.text
+      }
+    }
+  }
+  return null
+}
+
 export class OpenAITranslator implements ITranslationProvider {
   private config!: IOpenAIConfig
-  private useDeveloperRole = true
 
   updateConfig(config: Partial<IOpenAIConfig>): void {
     Object.assign(this.config ??= {} as IOpenAIConfig, config)
@@ -23,77 +55,86 @@ export class OpenAITranslator implements ITranslationProvider {
     return (this.config?.apiKey?.length ?? 0) > 0
   }
 
+  private getBaseUrl(): string {
+    const baseUrl = this.config?.baseUrl?.trim() ?? ''
+    if (!baseUrl) {
+      throw new Error('Base URL is required')
+    }
+    return baseUrl.replace(/\/+$/, '')
+  }
+
+  private getModel(): string {
+    const model = this.config?.model?.trim() ?? ''
+    if (!model) {
+      throw new Error('Model is required')
+    }
+    return model
+  }
+
+  private authHeaders(): Record<string, string> {
+    const apiKey = this.config?.apiKey?.trim() ?? ''
+    return apiKey ? { Authorization: `Bearer ${apiKey}` } : {}
+  }
+
   async translate(options: ITranslateOptions & { text: string }): Promise<string> {
     const { text, from, to } = options
-    const role = this.useDeveloperRole ? 'developer' : 'system'
-    logger.info(`OpenAI translate (${role}): ${text.slice(0, 40)}...`)
-
+    const model = this.getModel()
+    logger.info(`Responses API translate (${model}): ${text.slice(0, 40)}...`)
     try {
-      return await this.sendRequest(role, text, from, to)
+      return await this.sendRequest(model, text, from, to)
     }
     catch (err) {
-      if (this.useDeveloperRole && err instanceof Error && err.message.includes('400')) {
-        logger.warn('OpenAI 400 error, retrying with system role')
-        this.useDeveloperRole = false
-        return await this.sendRequest('system', text, from, to)
-      }
       const msg = err instanceof Error ? err.message : String(err)
-      logger.error(`OpenAI translate error: ${msg}`)
+      logger.error(`Responses API translate error: ${msg}`)
       throw err
     }
   }
 
-  private sendRequest(role: 'developer' | 'system', text: string, from: string, to: string): Promise<string> {
+  private sendRequest(model: string, text: string, from: string, to: string): Promise<string> {
+    const baseUrl = this.getBaseUrl()
     return new Promise<string>((resolve, reject) => {
       GM_xmlhttpRequest({
         method: 'POST',
-        url: `${this.config.baseUrl.replace(/\/+$/, '')}/chat/completions`,
+        url: `${baseUrl}/responses`,
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.config.apiKey}`,
+          ...this.authHeaders(),
         },
         data: JSON.stringify({
-          model: this.config.model,
-          messages: [
-            {
-              role,
-              content: this.config.prompt.replaceAll('{from}', from).replaceAll('{to}', to),
-            },
-            {
-              role: 'user',
-              content: text,
-            },
-          ],
+          model,
+          instructions: this.config.prompt.replaceAll('{from}', from).replaceAll('{to}', to),
+          input: text,
           temperature: this.config.temperature ?? 0.3,
-          ...((this.config.maxTokens ?? 0) > 0 ? { max_tokens: this.config.maxTokens } : {}),
+          ...((this.config.maxTokens ?? 0) > 0 ? { max_output_tokens: this.config.maxTokens } : {}),
         }),
         onload: (resp) => {
           if (resp.status < 200 || resp.status >= 300) {
-            reject(new Error(`OpenAI API error ${resp.status}: ${resp.responseText}`))
+            reject(new Error(`Responses API error ${resp.status}: ${resp.responseText}`))
             return
           }
           try {
-            const data = JSON.parse(resp.responseText)
-            const content = data.choices?.[0]?.message?.content
-            if (content === undefined || content === null) {
-              reject(new Error('OpenAI API returned empty response'))
+            const data = JSON.parse(resp.responseText) as ResponsesPayload
+            const content = extractOutputText(data)
+            if (content === null) {
+              reject(new Error('Responses API returned empty response'))
               return
             }
             resolve(content.trim())
           }
           catch {
-            reject(new Error('OpenAI API returned invalid JSON'))
+            reject(new Error('Responses API returned invalid JSON'))
           }
         },
         onerror: () => {
-          reject(new Error('OpenAI API network error'))
+          reject(new Error('Responses API network error'))
         },
       })
     })
   }
 
   async fetchModels(): Promise<string[]> {
-    const url = `${this.config.baseUrl.replace(/\/+$/, '')}/models`
+    const baseUrl = this.getBaseUrl()
+    const url = `${baseUrl}/models`
     logger.info('Fetching models...')
 
     return new Promise<string[]>((resolve, reject) => {
@@ -101,7 +142,7 @@ export class OpenAITranslator implements ITranslationProvider {
         method: 'GET',
         url,
         headers: {
-          Authorization: `Bearer ${this.config.apiKey}`,
+          ...this.authHeaders(),
         },
         onload: (resp) => {
           if (resp.status < 200 || resp.status >= 300) {

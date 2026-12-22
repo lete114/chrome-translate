@@ -1,18 +1,56 @@
 import type { BilingualStyle } from '../ui/config'
 import type { Mode } from '../utils/constant'
 import type { LFUCache } from '../utils/LFUCache'
-import type { ResolvedScope } from './scope/rule'
 import type { ITextNodeInfo, ITextParagraph, TCombinedTextMap, TextExtractor } from './textExtractor'
 import type { ITranslateOptions, Translator } from './translator'
+import type { ElementRoot } from './wcs/elementContext'
+import type { TranslationScope } from './wcs/translationScope'
 import { getPageStyleText } from '../ui/injected'
 import { BILINGUAL_CONTAINER, BILINGUAL_LOADING, BILINGUAL_PARAGRAPH, DOM_SELECTORS, GENERATED_ATTR, ORIGINAL_ATTR, PAGE_STYLE_ID, TRANSLATE_ATTR } from '../utils/constant'
 import { logger } from '../utils/logger'
 import { applySpaces, debounce, isExcludedElement } from '../utils/public'
-import { isElementInScope } from './scope/rule'
+import { getElementRoot } from './wcs/elementContext'
+import { isElementInScope } from './wcs/translationScope'
 
 interface QueueItem {
   textParagraph: ITextParagraph
   cancelLoading: () => void
+  isArea?: boolean
+  areaElement?: Element
+  areaToken?: symbol
+  areaGeneration?: number
+}
+
+const AREA_BLOCK_TAGS = new Set([
+  ...DOM_SELECTORS.BLOCK_ELEMENTS,
+  'html',
+  'body',
+  'ul',
+  'ol',
+  'dl',
+  'dt',
+  'dd',
+  'table',
+  'thead',
+  'tbody',
+  'tfoot',
+  'tr',
+  'figure',
+  'figcaption',
+  'details',
+  'summary',
+  'form',
+  'fieldset',
+  'address',
+  'center',
+  'hgroup',
+  'menu',
+  'search',
+  'dialog',
+])
+
+function isInlineAreaRoot(el: Element): boolean {
+  return el.nodeType === Node.ELEMENT_NODE && !AREA_BLOCK_TAGS.has(el.tagName.toLowerCase())
 }
 
 export interface IRendererOptions extends ITranslateOptions {
@@ -39,10 +77,17 @@ export class Renderer {
   onBusyChange?: (busy: boolean) => void
   private activeCount = 0
   private generation = 0
-  private currentScope?: ResolvedScope
+  private currentScope?: TranslationScope
   private pendingQueue: QueueItem[] = []
   private lastBusy = false
-  private pageStyleEl: HTMLStyleElement | null = null
+  private pageStyleEls = new Map<ElementRoot, HTMLStyleElement>()
+  private areaElements: Element[] = []
+  private groupedNodes = new Map<HTMLElement, ITextParagraph>()
+  private observedRoots = new Set<ElementRoot>()
+  private areaContainers = new WeakSet<HTMLElement>()
+  private areaElementContainers = new WeakMap<Element, Set<HTMLElement>>()
+  private areaTokens = new WeakMap<Element, symbol>()
+  private areaGeneration = 0
   observer: IntersectionObserver | undefined
   mutationObserver: MutationObserver | undefined
   translateElements: HTMLElement[] = []
@@ -142,6 +187,13 @@ export class Renderer {
     })
     this.translateElements = []
     this.translateContainers = []
+    this.areaElements = []
+    this.areaContainers = new WeakSet()
+    this.areaElementContainers = new WeakMap()
+    this.areaTokens = new WeakMap()
+    this.areaGeneration++
+    this.groupedNodes.clear()
+    this.observedRoots.clear()
     this.clearLoading()
     logger.info('Translated elements cleared')
   }
@@ -152,7 +204,7 @@ export class Renderer {
     )
   }
 
-  private collectParagraphs(scope: ResolvedScope) {
+  private collectParagraphs(scope: TranslationScope) {
     const textNodes: ITextNodeInfo[] = []
     const seen = new Set<ITextNodeInfo['node']>()
     for (const root of scope.includeElements) {
@@ -170,7 +222,207 @@ export class Renderer {
         }
       }
     }
+    const paragraphs = this.textExtractor.groupTextNodesByParagraph(textNodes)
+    if (scope.source === 'area' && scope.includeElements.length === 1 && paragraphs.length === 1) {
+      const area = scope.includeElements[0]!
+      if (isInlineAreaRoot(area)) {
+        paragraphs[0]!.container = area as HTMLElement
+      }
+    }
+    return paragraphs
+  }
+
+  private collectAllParagraphs(): ITextParagraph[] {
+    const scopes: TranslationScope[] = []
+    if (this.currentScope) {
+      scopes.push(this.currentScope)
+    }
+    const currentIncludes = new Set(this.currentScope?.includeElements ?? [])
+    for (const element of this.areaElements) {
+      if (currentIncludes.has(element)) {
+        continue
+      }
+      scopes.push({
+        mode: 'custom',
+        includeElements: [element],
+        excludeElements: [],
+        status: 'ok',
+        source: 'area',
+      })
+    }
+    const textNodes: ITextNodeInfo[] = []
+    const seen = new Set<ITextNodeInfo['node']>()
+    for (const scope of scopes) {
+      for (const root of scope.includeElements) {
+        if (!root.isConnected) {
+          continue
+        }
+        const nodes = this.textExtractor.extractTextNodes(
+          root as HTMLElement,
+          parent => isElementInScope(parent, scope),
+        )
+        for (const node of nodes) {
+          if (!seen.has(node.node)) {
+            seen.add(node.node)
+            textNodes.push(node)
+          }
+        }
+      }
+    }
     return this.textExtractor.groupTextNodesByParagraph(textNodes)
+  }
+
+  isElementTranslated(el: Element): boolean {
+    if (this.isRunning && this.currentScope && this.currentScope.source !== 'area') {
+      const scope = this.currentScope
+      if (isElementInScope(el, scope)) {
+        return true
+      }
+      if (scope.includeElements.some(root => el === root || el.contains(root))) {
+        return true
+      }
+    }
+    return this.areaElements.some(area => area === el || area.contains(el) || el.contains(area))
+  }
+
+  hasAreaTranslations(): boolean {
+    return this.areaElements.length > 0
+  }
+
+  removeAreaElementTranslation(element: Element): void {
+    if (!this.areaElements.includes(element)) {
+      return
+    }
+    this.areaElements = this.areaElements.filter(el => el !== element)
+    this.cleanupAreaTranslations([element])
+    this.areaElementContainers.delete(element)
+    this.areaTokens.delete(element)
+  }
+
+  clearAreaTranslations(): void {
+    if (this.areaElements.length === 0) {
+      return
+    }
+    this.areaGeneration++
+    const areas = [...this.areaElements]
+    this.areaElements = []
+    this.pendingQueue = this.pendingQueue.filter(item => !item.isArea)
+    this.cleanupAreaTranslations(areas)
+    this.areaContainers = new WeakSet()
+    this.areaElementContainers = new WeakMap()
+    this.areaTokens = new WeakMap()
+  }
+
+  private trackAreaContainer(area: Element, container: HTMLElement): void {
+    this.areaContainers.add(container)
+    let containers = this.areaElementContainers.get(area)
+    if (!containers) {
+      containers = new Set()
+      this.areaElementContainers.set(area, containers)
+    }
+    containers.add(container)
+  }
+
+  private cleanupAreaTranslations(areas: Element[]): void {
+    this.pendingQueue = this.pendingQueue.filter((item) => {
+      if (!item.isArea) {
+        return true
+      }
+      if (item.areaElement && areas.includes(item.areaElement)) {
+        return false
+      }
+      const container = item.textParagraph.container
+      return !areas.some(area => area === container || area.contains(container))
+    })
+    const containers = new Set<HTMLElement>()
+    for (const area of areas) {
+      for (const container of this.areaElementContainers.get(area) ?? []) {
+        containers.add(container)
+        this.areaContainers.delete(container)
+      }
+      if (area.nodeType === Node.ELEMENT_NODE && area.hasAttribute(TRANSLATE_ATTR)) {
+        containers.add(area as HTMLElement)
+      }
+      area.querySelectorAll(`[${TRANSLATE_ATTR}]`).forEach((el) => {
+        if (el.nodeType === Node.ELEMENT_NODE) {
+          containers.add(el as HTMLElement)
+        }
+      })
+    }
+    for (const container of containers) {
+      container.querySelectorAll(`[${GENERATED_ATTR}]`).forEach(el => el.remove())
+      const original = container.getAttribute(ORIGINAL_ATTR)
+      if (original !== null) {
+        container.innerHTML = original
+        container.removeAttribute(ORIGINAL_ATTR)
+      }
+      container.classList.remove(BILINGUAL_CONTAINER)
+      container.removeAttribute(TRANSLATE_ATTR)
+      this.areaContainers.delete(container)
+      this.groupedNodes.delete(container)
+    }
+    this.translateElements = this.translateElements.filter(el =>
+      !containers.has(el) && ![...containers].some(container => container.contains(el)) && !areas.some(area => area === el || area.contains(el)),
+    )
+    this.translateContainers = this.translateContainers.filter(el => !containers.has(el) && !areas.some(area => area === el || area.contains(el)))
+    this.translateLoadingElements = this.translateLoadingElements.filter((el) => {
+      const remove = areas.some(area => area === el || area.contains(el))
+        || [...containers].some(container => container === el || container.contains(el))
+      if (remove) {
+        el.remove()
+      }
+      return !remove
+    })
+    this.notifyBusy()
+  }
+
+  addAreaElement(element: Element): boolean {
+    if (!this.isRunning || !element.isConnected) {
+      return false
+    }
+    if (this.areaElements.includes(element)) {
+      return false
+    }
+    this.areaElements.push(element)
+    this.areaTokens.set(element, Symbol('area'))
+    const scope: TranslationScope = {
+      mode: 'custom',
+      includeElements: [element],
+      excludeElements: [],
+      status: 'ok',
+      source: 'area',
+    }
+    this.ensurePageStyle(scope)
+    this.observeScope(scope)
+    return true
+  }
+
+  private observeScope(scope: TranslationScope): void {
+    const paragraphs = this.collectParagraphs(scope)
+    for (const group of paragraphs) {
+      if (scope.source === 'area') {
+        for (const area of scope.includeElements) {
+          this.trackAreaContainer(area, group.container)
+        }
+      }
+      if (!this.groupedNodes.has(group.container)) {
+        this.groupedNodes.set(group.container, group)
+        this.observer?.observe(group.container)
+      }
+    }
+    if (this.mutationObserver) {
+      const roots = new Set<ElementRoot>()
+      for (const element of scope.includeElements) {
+        roots.add(getElementRoot(element))
+      }
+      for (const root of roots) {
+        if (this.observedRoots.has(root)) {
+          continue
+        }
+        this.observedRoots.add(root)
+        this.mutationObserver.observe(root, { childList: true, subtree: true })
+      }
+    }
   }
 
   get isBusy(): boolean {
@@ -190,26 +442,58 @@ export class Renderer {
     this.bilingualStyle = style
     this.bilingualCustomCss = customCss
     const text = getPageStyleText(style, customCss)
-    if (this.pageStyleEl?.isConnected) {
-      this.pageStyleEl.textContent = text
-      return
+    for (const [root, el] of this.pageStyleEls) {
+      if (!el.isConnected) {
+        this.pageStyleEls.delete(root)
+        continue
+      }
+      el.textContent = text
     }
-    const existing = document.getElementById(PAGE_STYLE_ID) as HTMLStyleElement | null
-    if (existing) {
-      existing.textContent = text
-      this.pageStyleEl = existing
+    if (this.pageStyleEls.size === 0) {
+      this.ensurePageStyleFor(document)
     }
   }
 
-  private ensurePageStyle(): void {
-    let el = document.getElementById(PAGE_STYLE_ID) as HTMLStyleElement | null
-    if (!el) {
-      el = document.createElement('style')
-      el.id = PAGE_STYLE_ID
-      document.head.appendChild(el)
+  private ensurePageStyleFor(root: ElementRoot): void {
+    const existing = this.pageStyleEls.get(root)
+    if (existing?.isConnected) {
+      existing.textContent = getPageStyleText(this.bilingualStyle, this.bilingualCustomCss)
+      return
     }
-    el.textContent = getPageStyleText(this.bilingualStyle, this.bilingualCustomCss)
-    this.pageStyleEl = el
+    const text = getPageStyleText(this.bilingualStyle, this.bilingualCustomCss)
+    if (root.nodeType === Node.DOCUMENT_NODE) {
+      const doc = root as Document
+      const found = doc.getElementById(PAGE_STYLE_ID) as HTMLStyleElement | null
+      if (found) {
+        found.textContent = text
+        this.pageStyleEls.set(root, found)
+        return
+      }
+      const el = doc.createElement('style')
+      el.id = PAGE_STYLE_ID
+      el.textContent = text
+      doc.head?.appendChild(el)
+      this.pageStyleEls.set(root, el)
+      return
+    }
+    const shadowRoot = root as ShadowRoot
+    const doc = shadowRoot.ownerDocument ?? document
+    const el = doc.createElement('style')
+    el.id = PAGE_STYLE_ID
+    el.textContent = text
+    shadowRoot.appendChild(el)
+    this.pageStyleEls.set(root, el)
+  }
+
+  private ensurePageStyle(scope?: TranslationScope): void {
+    const roots = new Set<ElementRoot>()
+    roots.add(getElementRoot(this.el))
+    for (const element of scope?.includeElements ?? []) {
+      roots.add(getElementRoot(element))
+    }
+    for (const root of roots) {
+      this.ensurePageStyleFor(root)
+    }
   }
 
   stop() {
@@ -224,28 +508,35 @@ export class Renderer {
     logger.info('Translation stopped')
   }
 
-  start(scope?: ResolvedScope) {
+  start(scope?: TranslationScope) {
     if (this.language.from === this.language.to) {
       return
     }
     this.stop()
     const generation = ++this.generation
-    const currentScope: ResolvedScope = scope ?? {
+    const currentScope: TranslationScope = scope ?? {
       mode: 'all',
       includeElements: [this.el],
       excludeElements: [],
-      entries: { include: [], exclude: [] },
       status: 'ok',
-      ruleUpdatedAt: 0,
+      source: 'all',
     }
     this.currentScope = currentScope
-    this.ensurePageStyle()
+    this.areaElements = currentScope.source === 'area' ? [...currentScope.includeElements] : []
+    this.areaContainers = new WeakSet()
+    this.areaElementContainers = new WeakMap()
+    this.areaTokens = new WeakMap()
+    if (currentScope.source === 'area') {
+      for (const area of currentScope.includeElements) {
+        this.areaTokens.set(area, Symbol('area'))
+      }
+    }
+    this.areaGeneration++
+    this.groupedNodes = new Map()
+    this.observedRoots = new Set()
+    this.ensurePageStyle(currentScope)
 
     this.isRunning = true
-    const groupedNodes = new Map<HTMLElement, ITextParagraph>()
-
-    const paragraphs = this.collectParagraphs(currentScope)
-    logger.info(`Translation started, ${paragraphs.length} paragraphs found`)
 
     const observerCallback: IntersectionObserverCallback = (entries, observer) => {
       entries.forEach(async (entry) => {
@@ -256,23 +547,28 @@ export class Renderer {
             return
           }
 
-          const textParagraph = groupedNodes.get(node)
+          const textParagraph = this.groupedNodes.get(node)
           if (!textParagraph) {
             return
           }
 
           node.setAttribute(TRANSLATE_ATTR, '')
           const cancelLoading = this.createLodingDisplay(node)
-          this.enqueueTranslation({ textParagraph, cancelLoading })
+          const areaElement = this.areaElements.find(area => area === node || area.contains(node))
+          if (areaElement) {
+            this.trackAreaContainer(areaElement, node)
+          }
+          const areaToken = areaElement ? this.areaTokens.get(areaElement) : undefined
+          this.enqueueTranslation({
+            textParagraph,
+            cancelLoading,
+            ...(areaElement ? { isArea: true, areaElement, ...(areaToken ? { areaToken } : {}), areaGeneration: this.areaGeneration } : {}),
+          })
           observer.unobserve(node)
         }
       })
     }
     this.observer = new IntersectionObserver(observerCallback, { root: null, rootMargin: '50px', threshold: 0.1 /* 只要出现10%就开始翻译 */ })
-    paragraphs.forEach((group) => {
-      groupedNodes.set(group.container, group)
-      this.observer?.observe(group.container)
-    })
 
     const mutationCallback: MutationCallback = (mutations, _observer) => {
       if (!this.isRunning || this.generation !== generation) {
@@ -293,15 +589,37 @@ export class Renderer {
       if (!hasNewElement) {
         return
       }
-      this.collectParagraphs(this.currentScope ?? currentScope).forEach((group) => {
-        if (!groupedNodes.has(group.container)) {
-          groupedNodes.set(group.container, group)
+      this.collectAllParagraphs().forEach((group) => {
+        if (!this.groupedNodes.has(group.container)) {
+          this.groupedNodes.set(group.container, group)
+          const areaElement = this.areaElements.find(area => area === group.container || area.contains(group.container))
+          if (areaElement) {
+            this.trackAreaContainer(areaElement, group.container)
+          }
           this.observer?.observe(group.container)
         }
       })
     }
     this.mutationObserver = new MutationObserver(debounce(mutationCallback, 500))
-    this.mutationObserver.observe(this.el, { childList: true, subtree: true })
+    this.observedRoots.add(getElementRoot(this.el))
+    for (const element of currentScope.includeElements) {
+      this.observedRoots.add(getElementRoot(element))
+    }
+    for (const root of this.observedRoots) {
+      this.mutationObserver.observe(root, { childList: true, subtree: true })
+    }
+
+    const paragraphs = this.collectParagraphs(currentScope)
+    logger.info(`Translation started, ${paragraphs.length} paragraphs found`)
+    for (const group of paragraphs) {
+      if (currentScope.source === 'area') {
+        for (const area of currentScope.includeElements) {
+          this.trackAreaContainer(area, group.container)
+        }
+      }
+      this.groupedNodes.set(group.container, group)
+      this.observer.observe(group.container)
+    }
   }
 
   private enqueueTranslation(item: QueueItem): void {
@@ -336,6 +654,9 @@ export class Renderer {
         if (generation !== this.generation || !this.isRunning) {
           return
         }
+        if (item.isArea && (item.areaGeneration !== this.areaGeneration || !item.areaElement || this.areaTokens.get(item.areaElement) !== item.areaToken)) {
+          return
+        }
         if (this.mode === 'bilingual') {
           this.createParagraphBilingualDisplayHTML(textParagraph)
         }
@@ -348,6 +669,9 @@ export class Renderer {
         textParagraph.textNodes = await this.translate(translateOptions)
         cancelLoading()
         if (generation !== this.generation || !this.isRunning) {
+          return
+        }
+        if (item.isArea && (item.areaGeneration !== this.areaGeneration || !item.areaElement || this.areaTokens.get(item.areaElement) !== item.areaToken)) {
           return
         }
         if (this.mode === 'bilingual') {
@@ -369,8 +693,9 @@ export class Renderer {
   }
 
   createLodingDisplay(el: HTMLElement) {
-    this.ensurePageStyle()
-    const loading = document.createElement('span')
+    const doc = el.ownerDocument ?? document
+    this.ensurePageStyleFor(getElementRoot(el))
+    const loading = doc.createElement('span')
     loading.className = BILINGUAL_LOADING
     loading.setAttribute('aria-hidden', 'true')
     loading.setAttribute(GENERATED_ATTR, 'true')
@@ -387,8 +712,9 @@ export class Renderer {
   }
 
   createInlineBilingualWrapper(textParagraph: ITextParagraph) {
-    let wrap: HTMLElement = document.createElement('div')
     const node = textParagraph.textNodes[0]
+    const doc = node.parent.ownerDocument ?? document
+    let wrap: HTMLElement = doc.createElement('div')
 
     // 如果是内联元素，则弃用 div 改用 font 并插入 (同时插入两个空格符号避免原内容与翻译贴合)
     if (
@@ -396,9 +722,9 @@ export class Renderer {
         node.parent.tagName.toLocaleLowerCase(),
       )
     ) {
-      wrap = document.createElement('font')
+      wrap = doc.createElement('font')
       const nbsp = '\u00A0' // Unicode 空格
-      const text = document.createTextNode(nbsp + nbsp)
+      const text = doc.createTextNode(nbsp + nbsp)
       wrap.appendChild(text)
     }
     wrap.classList.add(BILINGUAL_PARAGRAPH)
@@ -408,7 +734,8 @@ export class Renderer {
   }
 
   createParagraphBilingualWrapper(textParagraph: ITextParagraph) {
-    const wrap: HTMLElement = document.createElement('div')
+    const doc = textParagraph.container.ownerDocument ?? document
+    const wrap: HTMLElement = doc.createElement('div')
     wrap.classList.add(BILINGUAL_PARAGRAPH)
     wrap.setAttribute(GENERATED_ATTR, 'true')
     this.translateElements.push(wrap)
@@ -437,7 +764,8 @@ export class Renderer {
     }
 
     if (translate) {
-      wrap.appendChild(document.createTextNode(translate))
+      const doc = node.parent.ownerDocument ?? document
+      wrap.appendChild(doc.createTextNode(translate))
       node.parent.appendChild(wrap)
     }
   }
@@ -456,7 +784,7 @@ export class Renderer {
 
     const container = textParagraph.container
     const cloneEl = container.cloneNode(true) as HTMLElement
-    const walker = document.createTreeWalker(cloneEl, NodeFilter.SHOW_TEXT)
+    const walker = (cloneEl.ownerDocument ?? document).createTreeWalker(cloneEl, NodeFilter.SHOW_TEXT)
     let textNode = walker.nextNode() as Text
     while (textNode) {
       const matchEl = textParagraph.textNodes.find(
@@ -490,7 +818,8 @@ export class Renderer {
       return
     }
 
-    const el = document.createElement('div')
+    const doc = node.parent.ownerDocument ?? document
+    const el = doc.createElement('div')
     el.innerHTML = textParagraph.translate
     while (el.firstChild) {
       wrap.appendChild(el.firstChild)
@@ -512,7 +841,8 @@ export class Renderer {
     }
 
     const container = textParagraph.container
-    const el = document.createElement('div')
+    const doc = container.ownerDocument ?? document
+    const el = doc.createElement('div')
     el.innerHTML = textParagraph.translate
 
     while (el.firstChild) {

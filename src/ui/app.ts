@@ -1,12 +1,15 @@
+import type { RuleList } from '@web-content-scope/core'
 import type { DownloadTask } from '../core/downloads'
 import type { BilingualStyle, Config } from './config'
 import type { LogFilter, PackFilter, SettingsTab, TranslateSubTab } from './controller'
 import type { ResolvedLocale, UiLocale } from './i18n'
 import { requiredPackLanguages, translatorTaskId } from '../core/downloads'
 import { LANGUAGE_PACK_CODES } from '../core/languagePacks'
+import { isBuiltinSubscriptionEntry } from '../core/wcs/store'
 import { SCROLLBAR_INFO } from '../utils/constant'
 import { LANGUAGES } from '../utils/languages'
 import { parseCacheKey, watchScrollbarChange } from '../utils/public'
+import { getRelativeTime } from '../utils/relativeTime'
 import { MAX_BILINGUAL_CUSTOM_CSS_LENGTH } from './config'
 import { AppController } from './controller'
 import { appendChildren, clear, h, setHidden, setText } from './dom'
@@ -62,6 +65,36 @@ function languageName(code: string, locale: ResolvedLocale = resolveLocale(getLo
   }
 }
 
+function relativeTimeText(timestamp: number | null | undefined): string {
+  const result = getRelativeTime(timestamp)
+  return t(result.key, result.n !== undefined ? { n: result.n } : undefined)
+}
+
+function subscriptionFallbackTitle(sourceUrl: string): string {
+  try {
+    return new URL(sourceUrl).hostname
+  }
+  catch {
+    return sourceUrl
+  }
+}
+
+function formatWcsError(error: string): string {
+  if (!error) {
+    return ''
+  }
+  if (error.startsWith('wcs_error_')) {
+    return t(error)
+  }
+  if (error.includes('fetch-failed')) {
+    return t('wcs_error_fetch_failed')
+  }
+  if (error.includes('invalid-rule-list') || error.includes('invalid-semantic') || error.includes('invalid-locator') || error.includes('invalid-url-pattern')) {
+    return t('wcs_error_invalid_rule_list')
+  }
+  return error
+}
+
 function optionList(
   select: HTMLSelectElement,
   options: Array<{ label: string, value: string, disabled?: boolean }>,
@@ -103,17 +136,8 @@ interface TranslateRefs {
   bilingualCustomInput: HTMLTextAreaElement
   selectionSwitch: HTMLButtonElement
   batchInput: HTMLInputElement
-  scopeKey: HTMLElement
-  scopeMode: HTMLElement
-  scopeIncludeCount: HTMLElement
-  scopeExcludeCount: HTMLElement
-  scopeWarning: HTMLElement
-  scopeWarningText: HTMLElement
-  scopeList: HTMLElement
-  scopeSitesList: HTMLElement
-  scopeSitesCount: HTMLElement
-  scopeSelectBtn: HTMLButtonElement
-  scopeResetBtn: HTMLButtonElement
+  scopeAddBtn: HTMLButtonElement
+  scopeCardsList: HTMLElement
   translateSubtabs: Map<TranslateSubTab, HTMLButtonElement>
   translateSubPanels: Record<TranslateSubTab, HTMLElement>
   providerGroup: HTMLDivElement
@@ -122,6 +146,9 @@ interface TranslateRefs {
   toggleKeyBtn: HTMLButtonElement
   baseUrlInput: HTMLInputElement
   modelSelect: HTMLSelectElement
+  modelInput: HTMLInputElement
+  fetchModelsBtn: HTMLButtonElement
+  modelError: HTMLElement
   temperatureInput: HTMLInputElement
   maxTokensInput: HTMLInputElement
   promptInput: HTMLTextAreaElement
@@ -229,77 +256,6 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
   })
   batchInput.addEventListener('change', () => controller.setBatchSize(Number(batchInput.value)))
 
-  const scopeKey = h('span', { 'class': 'ct-scope-key-text', 'data-scope-key': '' })
-  const scopeMode = h('span', { 'class': 'ct-scope-mode-pill', 'data-scope-mode': '' })
-  const scopeIncludeCount = h('span', { 'data-scope-count-include': '' }, '0')
-  const scopeExcludeCount = h('span', { 'data-scope-count-exclude': '' }, '0')
-  const scopeWarningText = h('span')
-  const scopeWarning = h('div', { class: 'ct-scope-warning hidden' }, icon('alertTriangle'), scopeWarningText)
-  const scopeList = h('div', { class: 'ct-scope-list' })
-  const scopeResetBtn = h('button', {
-    'type': 'button',
-    'class': 'ct-btn ct-btn-danger-ghost ct-btn-sm ct-scope-reset hidden',
-    'data-i18n': 'scope_reset',
-  })
-  scopeResetBtn.addEventListener('click', () => controller.requestResetScopeRule())
-  const scopeSelectBtn = h('button', {
-    type: 'button',
-    class: 'ct-btn ct-btn-primary ct-btn-sm ct-scope-select',
-  }, icon('scopePick'), h('span', { 'data-i18n': 'scope_select' }))
-  scopeSelectBtn.addEventListener('click', () => controller.enterScopeInspector())
-  scopeList.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-scope-role][data-scope-id]')
-    if (!btn) {
-      return
-    }
-    controller.removeScopeRuleEntry(btn.dataset.scopeRole as 'include' | 'exclude', btn.dataset.scopeId!)
-  })
-  const scopeSitesCount = h('span', { class: 'ct-scope-sites-count' }, '0')
-  const scopeSitesList = h('div', { class: 'ct-scope-sites-list' })
-  scopeSitesList.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-scope-site-delete]')
-    if (!btn) {
-      return
-    }
-    controller.deleteScopeRuleForHost(btn.dataset.scopeSiteDelete!)
-  })
-  const scopeSitesSection = h(
-    'div',
-    { class: 'ct-scope-sites' },
-    h('div', { class: 'ct-scope-sites-head' }, h('h4', { 'class': 'ct-scope-sites-title', 'data-i18n': 'scope_all_sites' }), scopeSitesCount),
-    scopeSitesList,
-  )
-  const scopeBlock = h(
-    'div',
-    { class: 'ct-scope-block' },
-    h(
-      'div',
-      { class: 'ct-scope-header' },
-      h(
-        'div',
-        { class: 'ct-scope-header-main' },
-        h('div', { class: 'ct-scope-title-row' }, h('h3', { 'class': 'ct-scope-title', 'data-i18n': 'scope_section' }), h('span', { class: 'ct-scope-host-pill' }, icon('globe'), scopeKey)),
-        h('p', { 'class': 'ct-scope-desc', 'data-i18n': 'scope_section_desc' }),
-      ),
-      h('div', { class: 'ct-scope-actions' }, scopeResetBtn, scopeSelectBtn),
-    ),
-    h(
-      'div',
-      { class: 'ct-scope-summary-bar' },
-      h(
-        'div',
-        { class: 'ct-scope-stats' },
-        scopeMode,
-        h('span', { class: 'ct-scope-stat' }, h('span', { class: 'ct-scope-stat-dot is-include' }), h('span', { 'data-i18n': 'scope_include' }), ' ', scopeIncludeCount),
-        h('span', { class: 'ct-scope-stat' }, h('span', { class: 'ct-scope-stat-dot is-exclude' }), h('span', { 'data-i18n': 'scope_exclude' }), ' ', scopeExcludeCount),
-      ),
-      h('span', { 'class': 'ct-scope-summary-hint', 'data-i18n': 'scope_normalize_hint' }),
-    ),
-    scopeWarning,
-    scopeList,
-    scopeSitesSection,
-  )
-
   const providerGroup = buildSegGroup('Active Provider', [
     { value: 'chrome', i18n: 'provider_chrome', attr: 'data-val' },
     { value: 'openai', i18n: 'provider_openai', attr: 'data-val' },
@@ -326,11 +282,33 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
   }, icon('eye'))
   toggleKeyBtn.addEventListener('click', () => controller.toggleApiKeyVisible())
 
-  const baseUrlInput = h('input', { type: 'text', class: 'ct-input', id: 'ct-base-url' })
+  const baseUrlInput = h('input', {
+    'type': 'text',
+    'class': 'ct-input',
+    'id': 'ct-base-url',
+    'data-i18n-placeholder': 'provider_base_url_placeholder',
+  })
   baseUrlInput.addEventListener('input', () => controller.setOpenAIField('baseUrl', baseUrlInput.value))
 
-  const modelSelect = h('select', { class: 'ct-select', id: 'ct-model' })
-  modelSelect.addEventListener('change', () => controller.setOpenAIField('model', modelSelect.value))
+  const modelSelect = h('select', {
+    class: 'ct-select',
+    id: 'ct-model',
+  })
+  modelSelect.addEventListener('change', () => controller.setModelSelection(modelSelect.value))
+  const modelInput = h('input', {
+    'type': 'text',
+    'class': 'ct-input',
+    'id': 'ct-model-custom',
+    'autocomplete': 'off',
+    'data-i18n-placeholder': 'provider_model_placeholder',
+  })
+  modelInput.addEventListener('input', () => controller.setOpenAIField('model', modelInput.value))
+  const fetchModelsBtn = h('button', {
+    type: 'button',
+    class: 'ct-btn ct-btn-secondary ct-btn-sm ct-provider-fetch',
+  }, icon('refresh'), h('span', { 'data-i18n': 'fetch_models' }))
+  fetchModelsBtn.addEventListener('click', () => void controller.fetchModels())
+  const modelError = h('div', { class: 'ct-scope-field-hint ct-provider-model-error hidden' })
 
   const temperatureInput = h('input', { type: 'number', class: 'ct-input', id: 'ct-temp', step: '0.1', min: '0', max: '2' })
   temperatureInput.addEventListener('change', () => controller.setOpenAIField('temperature', temperatureInput.value))
@@ -340,7 +318,63 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
   const promptInput = h('textarea', { class: 'ct-textarea', id: 'ct-prompt' })
   promptInput.addEventListener('input', () => controller.setOpenAIField('prompt', promptInput.value))
 
-  const providerCard = h('div', { class: 'ct-provider-card' }, h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-api-key', 'data-i18n': 'api_key' }), h('div', { class: 'ct-input-icon-wrap' }, apiKeyInput, toggleKeyBtn)), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-base-url', 'data-i18n': 'base_url' }), baseUrlInput)), h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-model', 'data-i18n': 'model' }), buildSelectWrap(modelSelect)), h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:8px;' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-temp', 'data-i18n': 'temperature' }), temperatureInput), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-max-tokens', 'data-i18n': 'max_tokens' }), maxTokensInput))), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-prompt', 'data-i18n': 'system_prompt' }), promptInput))
+  const providerCard = h('div', { class: 'ct-provider-card' }, h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-api-key', 'data-i18n': 'api_key' }), h('div', { class: 'ct-input-icon-wrap' }, apiKeyInput, toggleKeyBtn)), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-base-url', 'data-i18n': 'base_url' }), baseUrlInput)), h('div', { class: 'ct-grid-2' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-model', 'data-i18n': 'model' }), h('div', { class: 'ct-model-row' }, modelSelect, modelInput, fetchModelsBtn), modelError), h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:8px;' }, h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-temp', 'data-i18n': 'temperature' }), temperatureInput), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-max-tokens', 'data-i18n': 'max_tokens' }), maxTokensInput)),
+  ), h('div', null, h('label', { 'class': 'ct-field-label', 'for': 'ct-prompt', 'data-i18n': 'system_prompt' }), promptInput))
+
+  const scopeAddBtn = h('button', {
+    'type': 'button',
+    'class': 'ct-btn ct-btn-primary ct-btn-sm ct-scope-add',
+    'data-scope-add': '',
+  }, h('span', { 'aria-hidden': 'true' }, '+'), h('span', { 'data-i18n': 'wcs_add_subscription' }))
+  scopeAddBtn.addEventListener('click', () => controller.openSubscriptionDialog())
+  const scopeCardsList = h('div', { 'class': 'ct-scope-cards', 'data-scope-cards': '' })
+  scopeCardsList.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement
+    const switchBtn = target.closest<HTMLButtonElement>('[data-scope-switch]')
+    if (switchBtn) {
+      e.stopPropagation()
+      const value = switchBtn.dataset.scopeSwitch ?? ''
+      const enabled = switchBtn.getAttribute('aria-checked') !== 'true'
+      if (value) {
+        controller.setWcsSubscriptionEnabled(value, enabled)
+      }
+      return
+    }
+    const card = target.closest<HTMLElement>('[data-scope-card]')
+    if (!card) {
+      return
+    }
+    const value = card.dataset.scopeCard ?? ''
+    if (value.startsWith('sub:')) {
+      controller.openSubscriptionDialog(value.slice(4))
+    }
+  })
+  scopeCardsList.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') {
+      return
+    }
+    const target = e.target as HTMLElement
+    if (target.closest('[data-scope-switch]')) {
+      return
+    }
+    const card = target.closest<HTMLElement>('[data-scope-card]')
+    if (!card) {
+      return
+    }
+    e.preventDefault()
+    card.click()
+  })
+  const scopePanel = h(
+    'div',
+    { 'class': 'ct-subpanel hidden', 'id': 'ct-subpanel-scope', 'role': 'tabpanel', 'aria-labelledby': 'ct-subtab-scope' },
+    h(
+      'div',
+      { class: 'ct-scope-page-head' },
+      h('h3', { 'class': 'ct-section-title', 'data-i18n': 'subtab_scope' }),
+      scopeAddBtn,
+    ),
+    scopeCardsList,
+  )
 
   const subtabDefs: Array<{ value: TranslateSubTab, i18n: string }> = [
     { value: 'basic', i18n: 'subtab_basic' },
@@ -408,11 +442,6 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
     { 'class': 'ct-subpanel hidden', 'id': 'ct-subpanel-bilingual', 'role': 'tabpanel', 'aria-labelledby': 'ct-subtab-bilingual' },
     bilingualBlock,
   )
-  const scopePanel = h(
-    'div',
-    { 'class': 'ct-subpanel hidden', 'id': 'ct-subpanel-scope', 'role': 'tabpanel', 'aria-labelledby': 'ct-subtab-scope' },
-    scopeBlock,
-  )
   const providerPanel = h(
     'div',
     { 'class': 'ct-subpanel hidden', 'id': 'ct-subpanel-provider', 'role': 'tabpanel', 'aria-labelledby': 'ct-subtab-provider' },
@@ -445,17 +474,8 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
     bilingualCustomInput,
     selectionSwitch,
     batchInput,
-    scopeKey,
-    scopeMode,
-    scopeIncludeCount,
-    scopeExcludeCount,
-    scopeWarning,
-    scopeWarningText,
-    scopeList,
-    scopeSitesList,
-    scopeSitesCount,
-    scopeSelectBtn,
-    scopeResetBtn,
+    scopeAddBtn,
+    scopeCardsList,
     translateSubtabs,
     translateSubPanels: { basic: basicPanel, bilingual: bilingualPanel, scope: scopePanel, provider: providerPanel },
     providerGroup: providerGroup.el,
@@ -464,6 +484,9 @@ function buildTranslatePanel(controller: AppController): TranslateRefs {
     toggleKeyBtn,
     baseUrlInput,
     modelSelect,
+    modelInput,
+    fetchModelsBtn,
+    modelError,
     temperatureInput,
     maxTokensInput,
     promptInput,
@@ -897,6 +920,141 @@ function buildConfirmDialog(controller: AppController): ConfirmRefs {
   return { backdrop, icon: iconEl, title, message, cancelBtn, extraBtn, okBtn }
 }
 
+interface ScopeDialogRefs {
+  backdrop: HTMLDivElement
+  title: HTMLHeadingElement
+  closeBtn: HTMLButtonElement
+  subSection: HTMLElement
+  subNameRow: HTMLElement
+  subNameInput: HTMLInputElement
+  subUrlInput: HTMLInputElement
+  subIntervalInput: HTMLInputElement
+  subUpdatedCard: HTMLElement
+  subUpdated: HTMLElement
+  subError: HTMLElement
+  subErrorText: HTMLElement
+  refreshNowBtn: HTMLButtonElement
+  deleteBtn: HTMLButtonElement
+  cancelBtn: HTMLButtonElement
+  saveBtn: HTMLButtonElement
+}
+
+function buildScopeDialog(controller: AppController): ScopeDialogRefs {
+  const title = h('h3', { style: 'margin:0;font-size:16px;font-weight:600;', id: 'ct-scope-dialog-title' })
+  const closeBtn = h('button', { 'type': 'button', 'class': 'ct-btn ct-btn-ghost ct-btn-icon', 'aria-label': 'Close', 'data-scope-dialog-close': '' }, icon('close'))
+  closeBtn.addEventListener('click', () => controller.closeScopeDialog())
+
+  const subNameInput = h('input', {
+    'type': 'text',
+    'class': 'ct-input',
+    'id': 'ct-scope-sub-name',
+    'data-i18n-placeholder': 'wcs_name_placeholder',
+  })
+  const subNameRow = h('div', { class: 'ct-scope-dialog-field' }, h('label', { 'class': 'ct-field-label', 'for': 'ct-scope-sub-name', 'data-i18n': 'wcs_name_label' }), subNameInput)
+  const subUrlInput = h('input', {
+    'type': 'url',
+    'class': 'ct-input',
+    'id': 'ct-scope-sub-url',
+    'placeholder': 'http(s)://rules.example.org/rules.json',
+    'data-i18n-placeholder': 'wcs_subscription_placeholder',
+  })
+  const subIntervalInput = h('input', {
+    type: 'number',
+    class: 'ct-input',
+    id: 'ct-scope-sub-interval',
+    min: '0',
+    step: '1',
+    placeholder: '0',
+  })
+  const subUpdated = h('span', { class: 'ct-scope-dialog-value' })
+  const subErrorText = h('span')
+  const subError = h('div', { class: 'ct-scope-warning hidden' }, icon('alertTriangle'), subErrorText)
+  const refreshNowBtn = h('button', { 'type': 'button', 'class': 'ct-btn ct-btn-ghost ct-btn-sm ct-scope-refresh-now', 'data-scope-dialog-refresh': '' }, icon('refresh'), h('span', { 'data-i18n': 'wcs_refresh_now' }))
+  const subUpdatedCard = h('div', { class: 'ct-scope-updated-card' }, h('div', { class: 'ct-scope-updated-main' }, h('span', { 'class': 'ct-field-label', 'data-i18n': 'wcs_last_updated' }), subUpdated), refreshNowBtn)
+  const deleteBtn = h('button', { 'type': 'button', 'class': 'ct-btn ct-btn-danger-ghost ct-btn-sm ct-scope-delete-btn', 'data-i18n': 'wcs_delete', 'data-scope-dialog-delete': '' })
+  const cancelBtn = h('button', { 'type': 'button', 'class': 'ct-btn ct-btn-secondary', 'data-i18n': 'cancel', 'data-scope-dialog-cancel': '' })
+  const saveBtn = h('button', { 'type': 'button', 'class': 'ct-btn ct-btn-primary', 'data-i18n': 'save_changes', 'data-scope-dialog-save': '' })
+
+  refreshNowBtn.addEventListener('click', () => {
+    const dialog = controller.state.scopeDialog
+    if (dialog.open && dialog.sourceUrl) {
+      void controller.refreshWcsSubscription(dialog.sourceUrl)
+    }
+  })
+  deleteBtn.addEventListener('click', () => {
+    const dialog = controller.state.scopeDialog
+    if (!dialog.open || !dialog.sourceUrl) {
+      return
+    }
+    const sourceUrl = dialog.sourceUrl
+    controller.showConfirm({
+      title: t('wcs_confirm_delete_title'),
+      message: t('wcs_confirm_delete_message'),
+      confirmText: t('wcs_delete'),
+      cancelText: t('cancel'),
+      danger: true,
+      tone: 'danger',
+      icon: 'trash',
+      onConfirm: () => {
+        controller.removeWcsSubscription(sourceUrl)
+        controller.closeScopeDialog()
+      },
+    })
+  })
+  cancelBtn.addEventListener('click', () => controller.closeScopeDialog())
+  saveBtn.addEventListener('click', () => {
+    void (async () => {
+      const dialog = controller.state.scopeDialog
+      if (!dialog.open) {
+        return
+      }
+      saveBtn.disabled = true
+      try {
+        const ok = await controller.saveWcsSubscription(
+          dialog.sourceUrl ?? null,
+          subUrlInput.value,
+          Number(subIntervalInput.value),
+          subNameInput.value,
+        )
+        if (ok) {
+          controller.closeScopeDialog()
+        }
+      }
+      finally {
+        saveBtn.disabled = false
+      }
+    })()
+  })
+
+  const subSection = h('div', { class: 'ct-scope-dialog-section' }, subNameRow, h('div', { class: 'ct-scope-dialog-field' }, h('label', { 'class': 'ct-field-label', 'for': 'ct-scope-sub-url', 'data-i18n': 'wcs_url_label' }), subUrlInput), h('div', { class: 'ct-scope-dialog-field' }, h('div', { class: 'ct-scope-label-row' }, h('label', { 'class': 'ct-field-label', 'for': 'ct-scope-sub-interval', 'data-i18n': 'wcs_auto_update' }), h('span', { 'class': 'ct-scope-field-hint', 'data-i18n': 'wcs_auto_update_hint' })), subIntervalInput), subUpdatedCard, subError, h('div', { class: 'ct-scope-dialog-actions ct-scope-dialog-footer' }, deleteBtn, h('span', { class: 'ct-scope-dialog-spacer' }), cancelBtn, saveBtn))
+
+  const backdrop = h('div', { class: 'ct-backdrop ct-backdrop-high hidden', role: 'presentation' }, h('div', { 'class': 'ct-dialog ct-dialog-sm ct-scope-dialog', 'role': 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ct-scope-dialog-title' }, h('div', { style: 'display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;' }, title, closeBtn), subSection),
+  )
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) {
+      controller.closeScopeDialog()
+    }
+  })
+  return {
+    backdrop,
+    title,
+    closeBtn,
+    subSection,
+    subNameRow,
+    subNameInput,
+    subUrlInput,
+    subIntervalInput,
+    subUpdatedCard,
+    subUpdated,
+    subError,
+    subErrorText,
+    refreshNowBtn,
+    deleteBtn,
+    cancelBtn,
+    saveBtn,
+  }
+}
+
 export class AppView {
   private controller: AppController
   private root: HTMLElement
@@ -918,6 +1076,7 @@ export class AppView {
   private settings: SettingsRefs
   private edit: EditRefs
   private confirm: ConfirmRefs
+  private scopeDialog: ScopeDialogRefs
   private toastLayer: HTMLDivElement
   private toastText: HTMLSpanElement
 
@@ -925,6 +1084,7 @@ export class AppView {
   private lastActiveTab?: SettingsTab
   private lastEditOpen = false
   private lastEditKey = ''
+  private lastScopeDialogKey = ''
   private lastCacheSignature = ''
   private lastLogSignature = ''
   private lastDownloadsSignature = ''
@@ -969,7 +1129,7 @@ export class AppView {
       'data-vdir': 'down',
       'role': 'region',
       'aria-label': 'Chrome Translate Floating Controls',
-    }, this.ballMain, h('span', { 'class': 'ct-fab-divider', 'aria-hidden': 'true' }), this.ballSettings, this.ballScope)
+    }, this.ballMain, h('span', { 'class': 'ct-fab-divider', 'aria-hidden': 'true' }), this.ballScope, this.ballSettings)
     this.bindBallEvents()
     window.addEventListener('resize', this.onWindowResize)
     this.cleanupScrollbarWatch = watchScrollbarChange((info) => {
@@ -1020,6 +1180,7 @@ export class AppView {
     this.settings.backdrop.addEventListener('wheel', this.onSettingsWheel, { passive: false })
     this.edit = buildEditDialog(controller)
     this.confirm = buildConfirmDialog(controller)
+    this.scopeDialog = buildScopeDialog(controller)
     this.toastText = h('span', { class: 'ct-toast-text' })
     this.toastLayer = h('div', { 'class': 'ct-toast-layer', 'data-visible': 'false' }, h('div', { 'class': 'ct-toast', 'role': 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }, h('span', { 'class': 'ct-toast-icon', 'aria-hidden': 'true' }, icon('translate')), this.toastText),
     )
@@ -1030,6 +1191,7 @@ export class AppView {
       this.popover,
       this.settings.backdrop,
       this.edit.backdrop,
+      this.scopeDialog.backdrop,
       this.confirm.backdrop,
       this.toastLayer,
     ])
@@ -1282,7 +1444,7 @@ export class AppView {
       if (e.detail > 0) {
         this.blurBallFocus()
       }
-      this.controller.enterScopeInspector()
+      this.controller.toggleAreaMode()
     })
   }
 
@@ -1298,6 +1460,7 @@ export class AppView {
     this.updateSettings()
     this.updateEdit()
     this.updateConfirm()
+    this.updateScopeDialog()
     this.updateToast()
     setLocale(state.uiLocale)
   }
@@ -1324,6 +1487,7 @@ export class AppView {
     const state = this.controller.state
     const ball = state.ball
     const wrap = this.ballWrap
+    wrap.dataset.areaHidden = String(state.areaMode)
     const stateName = ball.downloading ? 'downloading' : ball.busy ? 'translating' : ball.disabled ? 'disabled' : ball.translated ? 'translated' : 'ready'
     wrap.dataset.state = stateName
     if (stateName === 'downloading') {
@@ -1371,14 +1535,23 @@ export class AppView {
     this.ballMain.setAttribute('aria-disabled', String(stateName === 'disabled'))
     this.ballSettings.title = t('ball_settings')
     this.ballSettings.setAttribute('aria-label', t('ball_settings'))
+    const areaDisabled = state.ball.translated && state.ball.translationSource === 'all'
+    this.ballScope.disabled = areaDisabled
+    this.ballScope.setAttribute('aria-pressed', String(state.areaMode))
+    this.ballScope.dataset.active = String(state.areaMode)
+    this.ballScope.title = areaDisabled ? t('area_mode_full_page') : t('scope_select')
+    this.ballScope.setAttribute('aria-label', this.ballScope.title)
 
-    const iconState = stateName === 'downloading' ? 'download' : stateName === 'translating' ? 'loader' : 'translate'
+    const iconState = stateName === 'downloading' ? 'download' : stateName === 'translating' ? 'loader' : stateName === 'translated' ? 'check' : 'translate'
     if (iconState !== this.lastIconState) {
       this.lastIconState = iconState
       clear(this.ballIconSlot)
       const iconEl = icon(iconState)
       if (iconState === 'download') {
         iconEl.classList.add('ct-icon-download')
+      }
+      if (iconState === 'check') {
+        iconEl.classList.add('ct-icon-check')
       }
       this.ballIconSlot.appendChild(iconEl)
     }
@@ -1413,7 +1586,7 @@ export class AppView {
 
     const provider = state.config.provider === 'chrome'
       ? t('provider_chrome')
-      : `OpenAI · ${state.config.openai.model}`
+      : `${t('provider_openai')} · ${state.config.openai.model}`
     this.popoverProvider.textContent = provider
     this.popoverStatus.textContent = selection.cached || selection.loading ? t('cached') : t('translated')
     setHidden(this.popoverFoot, !!selection.error)
@@ -1523,118 +1696,74 @@ export class AppView {
     tr.selectionSwitch.setAttribute('aria-checked', String(config.selectionTranslate))
     setInputValue(tr.batchInput, String(config.batchSize))
 
-    const scope = state.scope
-    const scopeRule = scope.rule
-    tr.scopeKey.textContent = scope.key
-    tr.scopeMode.textContent = scopeRule.mode === 'custom' ? t('scope_mode_custom') : t('scope_mode_all')
-    tr.scopeIncludeCount.textContent = String(scopeRule.include.length)
-    tr.scopeExcludeCount.textContent = String(scopeRule.exclude.length)
-    const scopeEmpty = scopeRule.include.length === 0 && scopeRule.exclude.length === 0
-    setHidden(tr.scopeResetBtn, scopeEmpty)
-    tr.scopeResetBtn.disabled = scopeEmpty
-    tr.scopeMode.classList.toggle('is-custom', scopeRule.mode === 'custom')
-    const resolvedStatus = new Map<string, string>()
-    for (const item of [...(scope.resolved?.entries.include ?? []), ...(scope.resolved?.entries.exclude ?? [])]) {
-      resolvedStatus.set(item.entry.id, item.status)
-    }
-    const invalidStatuses = [...resolvedStatus.values()].filter(status => status !== 'ok' && status !== 'absent')
-    const hasInvalid = invalidStatuses.length > 0
-    setHidden(tr.scopeWarning, !hasInvalid)
-    tr.scopeWarningText.textContent = hasInvalid ? t('scope_warning_invalid', { n: invalidStatuses.length }) : ''
-    const scopeSignature = [
-      scope.key,
-      scopeRule.mode,
+    const wcs = state.wcsRules
+    const subscriptions = [...wcs.subscriptions].sort((a, b) => {
+      return Number(!isBuiltinSubscriptionEntry(a)) - Number(!isBuiltinSubscriptionEntry(b))
+    })
+    const cards: Array<{
+      value: string
+      switchValue: string
+      title: string
+      desc: string
+      updated: string
+      error: string
+      badge: string
+      enabled: boolean
+      builtin: boolean
+    }> = [
+      ...subscriptions.map((subscription) => {
+        const builtin = isBuiltinSubscriptionEntry(subscription)
+        const loaded = !!subscription.ruleList
+        const title = subscription.name?.trim()
+          || subscription.ruleList?.meta.title
+          || (builtin ? t('scope_builtin_title') : subscriptionFallbackTitle(subscription.sourceUrl))
+        const desc = subscription.ruleList?.meta.description
+          ?? (builtin ? t('scope_builtin_desc') : (loaded ? '' : subscription.sourceUrl))
+        const error = subscription.error ? formatWcsError(subscription.error) : ''
+        const time = loaded
+          ? relativeTimeText(subscription.updatedAt)
+          : t('wcs_not_loaded')
+        return {
+          value: `sub:${subscription.sourceUrl}`,
+          switchValue: subscription.sourceUrl,
+          title,
+          desc,
+          updated: time,
+          error,
+          badge: builtin ? t('scope_badge_builtin') : '',
+          enabled: subscription.enabled !== false,
+          builtin,
+        }
+      }),
+    ]
+    const cardsSignature = [
       locale,
-      ...scopeRule.include.map(entry => `i:${entry.id}:${entry.label ?? entry.locator.selector}:${entry.locator.selector}:${resolvedStatus.get(entry.id) ?? ''}`),
-      ...scopeRule.exclude.map(entry => `e:${entry.id}:${entry.label ?? entry.locator.selector}:${entry.locator.selector}:${resolvedStatus.get(entry.id) ?? ''}`),
+      ...cards.map(card => `${card.value}:${card.title}:${card.desc}:${card.updated}:${card.error}:${card.badge}:${card.enabled ? 1 : 0}:${card.builtin ? 1 : 0}`),
     ].join('|')
-    if (tr.scopeList.dataset.signature !== scopeSignature) {
-      tr.scopeList.dataset.signature = scopeSignature
-      clear(tr.scopeList)
-      if (scopeEmpty) {
-        tr.scopeList.appendChild(h(
-          'div',
-          { class: 'ct-scope-empty' },
-          h('div', { class: 'ct-scope-empty-title' }, t('scope_empty_title')),
-          h('div', { class: 'ct-scope-empty-desc' }, t('scope_empty_desc')),
-        ))
-      }
-      else {
-        const addItem = (role: 'include' | 'exclude', entry: typeof scopeRule.include[number]): void => {
-          const status = resolvedStatus.get(entry.id)
-          const invalid = !!status && status !== 'ok' && status !== 'absent'
-          const item = h('div', {
-            'class': `ct-scope-row${invalid ? ' is-invalid' : ''}`,
-            'data-entry-id': entry.id,
-            'data-entry-role': role,
-          })
-          const main = h('div', { class: 'ct-scope-row-main' })
-          const top = h('div', { class: 'ct-scope-row-top' })
-          top.appendChild(h('span', { class: `ct-scope-badge ct-scope-badge-${role}` }, t(role === 'include' ? 'scope_include' : 'scope_exclude')))
-          if (invalid) {
-            top.appendChild(h('span', { class: 'ct-scope-badge ct-scope-badge-invalid' }, t('scope_invalid')))
-          }
-          top.appendChild(h('span', { class: 'ct-scope-label' }, entry.label ?? entry.locator.selector))
-          main.appendChild(top)
-          main.appendChild(h('div', { class: 'ct-scope-selector' }, entry.locator.selector))
-          const removeBtn = h('button', {
-            'type': 'button',
-            'class': 'ct-btn ct-btn-danger-ghost ct-btn-icon ct-scope-remove',
-            'data-scope-role': role,
-            'data-scope-id': entry.id,
-            'aria-label': t('scope_remove'),
-            'title': t('scope_remove'),
-          }, icon('close'))
-          item.append(main, removeBtn)
-          tr.scopeList.appendChild(item)
-        }
-        for (const entry of scopeRule.include) {
-          addItem('include', entry)
-        }
-        for (const entry of scopeRule.exclude) {
-          addItem('exclude', entry)
-        }
-      }
-    }
-
-    const allRules = scope.allRules ?? []
-    tr.scopeSitesCount.textContent = String(allRules.length)
-    const sitesSignature = [
-      locale,
-      scope.key,
-      ...allRules.map(rule => `${rule.key}:${rule.mode}:${rule.include.length}:${rule.exclude.length}:${rule.updatedAt}`),
-    ].join('|')
-    if (tr.scopeSitesList.dataset.signature !== sitesSignature) {
-      tr.scopeSitesList.dataset.signature = sitesSignature
-      clear(tr.scopeSitesList)
-      if (allRules.length === 0) {
-        tr.scopeSitesList.appendChild(h('div', { class: 'ct-scope-sites-empty' }, t('scope_sites_empty')))
-      }
-      else {
-        for (const rule of allRules) {
-          const isCurrent = rule.key === scope.key
-          const row = h('div', { 'class': `ct-scope-site-row${isCurrent ? ' is-current' : ''}`, 'data-scope-site': rule.key })
-          const main = h('div', { class: 'ct-scope-site-main' })
-          const top = h('div', { class: 'ct-scope-site-top' })
-          top.appendChild(h('span', { class: 'ct-scope-site-host' }, rule.key))
-          if (isCurrent) {
-            top.appendChild(h('span', { class: 'ct-scope-badge ct-scope-badge-include' }, t('scope_current_badge')))
-          }
-          const meta = h('div', { class: 'ct-scope-site-meta' })
-          meta.appendChild(h('span', { class: `ct-scope-mode-pill${rule.mode === 'custom' ? ' is-custom' : ''}` }, t(rule.mode === 'custom' ? 'scope_mode_custom' : 'scope_mode_all')))
-          meta.appendChild(h('span', { class: 'ct-scope-stat' }, h('span', { class: 'ct-scope-stat-dot is-include' }), t('scope_include'), ' ', String(rule.include.length)))
-          meta.appendChild(h('span', { class: 'ct-scope-stat' }, h('span', { class: 'ct-scope-stat-dot is-exclude' }), t('scope_exclude'), ' ', String(rule.exclude.length)))
-          main.append(top, meta)
-          const removeBtn = h('button', {
-            'type': 'button',
-            'class': 'ct-btn ct-btn-danger-ghost ct-btn-icon ct-scope-remove',
-            'data-scope-site-delete': rule.key,
-            'aria-label': t('scope_delete_site'),
-            'title': t('scope_delete_site'),
-          }, icon('close'))
-          row.append(main, removeBtn)
-          tr.scopeSitesList.appendChild(row)
-        }
+    if (tr.scopeCardsList.dataset.signature !== cardsSignature) {
+      tr.scopeCardsList.dataset.signature = cardsSignature
+      clear(tr.scopeCardsList)
+      for (const card of cards) {
+        const titleRow = h('div', { class: 'ct-scope-card-title-row' }, h('span', { class: 'ct-scope-card-title' }, card.title), card.badge ? h('span', { class: 'ct-scope-card-badge' }, card.badge) : null)
+        const meta = h('div', { class: 'ct-scope-card-meta' }, h('span', null, card.updated), card.error ? h('span', { class: 'ct-scope-card-error' }, ` · ${card.error}`) : null)
+        const main = h('div', { class: 'ct-scope-card-main' }, titleRow, card.desc ? h('div', { class: 'ct-scope-card-desc' }, card.desc) : null, meta)
+        const switchBtn = h('button', {
+          'type': 'button',
+          'class': 'ct-switch',
+          'role': 'switch',
+          'aria-checked': String(card.enabled),
+          'aria-label': t('wcs_enable'),
+          'title': t('wcs_enable'),
+          'data-scope-switch': card.switchValue,
+        }, h('span', { class: 'ct-switch-thumb' }))
+        const side = h('div', { class: 'ct-scope-card-side' }, switchBtn, h('span', { 'class': 'ct-scope-card-chevron', 'aria-hidden': 'true' }, icon('chevronRight')))
+        const item = h('div', {
+          'class': `ct-scope-card${card.builtin ? ' is-builtin' : ''}`,
+          'role': 'button',
+          'tabindex': '0',
+          'data-scope-card': card.value,
+        }, main, side)
+        tr.scopeCardsList.appendChild(item)
       }
     }
 
@@ -1645,10 +1774,33 @@ export class AppView {
     tr.apiKeyInput.type = state.apiKeyVisible ? 'text' : 'password'
     setInputValue(tr.apiKeyInput, config.openai.apiKey)
     setInputValue(tr.baseUrlInput, config.openai.baseUrl)
-    const modelOptions = (state.models.list.length > 0 ? state.models.list : [config.openai.model])
-      .map(m => ({ label: m, value: m }))
-    optionList(tr.modelSelect, modelOptions, config.openai.model)
+    const models = state.models.list
+    const hasModels = models.length > 0
+    const customModelMode = state.models.custom === true
+      || (config.openai.model !== '' && !models.includes(config.openai.model))
+    if (hasModels) {
+      const modelOptions = [
+        { label: t('provider_select_model'), value: '' },
+        ...models.map(model => ({ label: model, value: model })),
+        { label: t('provider_custom_model'), value: '__custom__' },
+      ]
+      optionList(tr.modelSelect, modelOptions, customModelMode ? '__custom__' : config.openai.model)
+      setHidden(tr.modelSelect, false)
+      setHidden(tr.modelInput, !customModelMode)
+      if (customModelMode) {
+        setInputValue(tr.modelInput, config.openai.model)
+      }
+    }
+    else {
+      setHidden(tr.modelSelect, true)
+      setHidden(tr.modelInput, false)
+      setInputValue(tr.modelInput, config.openai.model)
+    }
     tr.modelSelect.disabled = state.models.loading
+    tr.fetchModelsBtn.disabled = state.models.loading
+    tr.fetchModelsBtn.setAttribute('aria-busy', String(state.models.loading))
+    setHidden(tr.modelError, !state.models.error)
+    tr.modelError.textContent = state.models.error
     setInputValue(tr.temperatureInput, String(config.openai.temperature))
     setInputValue(tr.maxTokensInput, String(config.openai.maxTokens))
     setInputValue(tr.promptInput, config.openai.prompt)
@@ -2101,6 +2253,48 @@ export class AppView {
     }
   }
 
+  private updateScopeDialog(): void {
+    const state = this.controller.state
+    const dialog = state.scopeDialog
+    const refs = this.scopeDialog
+    setHidden(refs.backdrop, !dialog.open)
+    if (!dialog.open) {
+      this.lastScopeDialogKey = ''
+      return
+    }
+    const isAdd = !dialog.sourceUrl
+    const subscription = dialog.sourceUrl
+      ? state.wcsRules.subscriptions.find(item => item.sourceUrl === dialog.sourceUrl)
+      : undefined
+    const isBuiltin = !!subscription && isBuiltinSubscriptionEntry(subscription)
+    const key = dialog.sourceUrl ?? 'new'
+    if (this.lastScopeDialogKey !== key) {
+      this.lastScopeDialogKey = key
+      refs.subNameInput.value = subscription?.name
+        ?? subscription?.ruleList?.meta.title
+        ?? (subscription ? subscriptionFallbackTitle(subscription.sourceUrl) : '')
+      refs.subUrlInput.value = subscription?.sourceUrl ?? ''
+      refs.subIntervalInput.value = subscription?.updateInterval ? String(subscription.updateInterval) : ''
+    }
+    refs.title.textContent = t('wcs_dialog_title')
+    setHidden(refs.subSection, false)
+    setHidden(refs.subNameRow, false)
+    refs.subUrlInput.readOnly = false
+    refs.subUrlInput.classList.remove('is-readonly')
+    setHidden(refs.subUpdatedCard, isAdd)
+    setHidden(refs.refreshNowBtn, isAdd)
+    refs.refreshNowBtn.disabled = state.wcsRules.loading
+    setHidden(refs.deleteBtn, isAdd || isBuiltin)
+    refs.deleteBtn.disabled = state.wcsRules.loading
+    refs.saveBtn.disabled = state.wcsRules.loading
+    refs.subUpdated.textContent = subscription?.ruleList
+      ? relativeTimeText(subscription.updatedAt)
+      : t('wcs_not_loaded')
+    const error = state.wcsRules.error || subscription?.error || ''
+    setHidden(refs.subError, !error)
+    refs.subErrorText.textContent = formatWcsError(error)
+  }
+
   private updateToast(): void {
     const toast = this.controller.state.toast
     this.toastLayer.dataset.visible = String(toast.visible)
@@ -2115,7 +2309,7 @@ export interface MountedUI {
   destroy: () => void
 }
 
-export function mountUI(options: { host?: HTMLElement, config?: Config } = {}): MountedUI {
+export function mountUI(options: { host?: HTMLElement, config?: Config, wcsRuleLists?: RuleList[] } = {}): MountedUI {
   let host = options.host
   if (!host) {
     host = document.createElement('chrome-translate-ui')
@@ -2129,7 +2323,7 @@ export function mountUI(options: { host?: HTMLElement, config?: Config } = {}): 
   const root = h('div', { class: 'ct-app ct-root' })
   shadow.appendChild(root)
 
-  const controller = new AppController({ config: options.config, host })
+  const controller = new AppController({ config: options.config, host, wcsRuleLists: options.wcsRuleLists })
   const view = new AppView(host, root, controller)
   const unsubscribe = controller.subscribe(() => view.update())
   view.update()

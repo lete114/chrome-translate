@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cdp } from 'vitest/browser'
-import { createEmptyScopeRule, createScopeEntry, mergeScopeEntries } from '../../src/core/scope/rule'
-import { buildLocator } from '../../src/core/scope/selector'
-import { getCurrentScopeKey, loadScopeRule, saveScopeRule } from '../../src/core/scope/store'
+import { loadWcsSubscriptions, upsertWcsSubscription } from '../../src/core/wcs/store'
+import { createSubscriptionState, DEFAULT_WCS_SUBSCRIPTION_URL } from '../../src/core/wcs/subscription'
+import { setGmRequestHandler } from '../mocks/gm'
 import { mountFixture } from './fixture'
 
 interface CDPSession {
@@ -22,20 +22,25 @@ function wait(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-function entryFor(selector: string, label?: string) {
-  const el = document.querySelector(selector)
-  if (!el) {
-    throw new Error(`Missing selector: ${selector}`)
-  }
-  const locator = buildLocator(el)
-  if (!locator) {
-    throw new Error(`Cannot build locator: ${selector}`)
-  }
-  return createScopeEntry(locator, label)
+function syncSubscriptions(controller: Awaited<ReturnType<typeof mountFixture>>['controller']) {
+  controller.state.wcsRules = { ...controller.state.wcsRules, subscriptions: loadWcsSubscriptions() }
+  controller.notify()
 }
 
-function missingEntry(label = 'missing') {
-  return createScopeEntry({ selector: '.missing', fingerprint: { tag: 'p' } }, label)
+function makeRuleList(id: string, title: string, description: string) {
+  return {
+    format: 'wcs/1.0-draft',
+    meta: { id, version: '1.0.0', title, description },
+    matches: [{ id: 'all', include: [{ pathname: '/*' }] }],
+    rules: [
+      {
+        name: 'main',
+        match: 'all',
+        semantics: ['main-content'],
+        locators: [{ name: 'primary', type: 'css', value: 'main' }],
+      },
+    ],
+  }
 }
 
 describe('translation scope settings UI', () => {
@@ -66,170 +71,260 @@ describe('translation scope settings UI', () => {
     return { controller: mounted.controller, root, q }
   }
 
-  it('shows the current host, whole-page mode, and select/reset controls', async () => {
-    const { controller, root, q } = await setup()
+  async function openScopeTab(controller: Awaited<ReturnType<typeof setup>>['controller']) {
     controller.openSettings('translate')
     controller.setTranslateSubTab('scope')
     await wait(20)
+  }
 
-    expect(q('.ct-scope-block')).toBeTruthy()
-    expect(q('[data-scope-key]').textContent).toBe(getCurrentScopeKey())
-    expect(q('[data-scope-mode]').textContent).toBe('Whole page')
-    expect(q('[data-scope-count-include]').textContent).toBe('0')
-    expect(q('[data-scope-count-exclude]').textContent).toBe('0')
-    expect(root.querySelector('.ct-scope-list .ct-scope-row')).toBeNull()
-    expect(q('.ct-scope-empty')).toBeTruthy()
-    expect(q('.ct-scope-empty-title').textContent).toBe('Whole page translation is active')
-    expect(q('.ct-scope-warning').classList.contains('hidden')).toBe(true)
-    expect(q('.ct-scope-reset').classList.contains('hidden')).toBe(true)
+  it('renders built-in and third-party rule cards in order with switches', async () => {
+    const { controller, q } = await setup()
+    const third = createSubscriptionState(
+      'https://rules.example.org/site.json',
+      makeRuleList('org.example.site', 'Example site rules', 'Rules for example site'),
+      'a'.repeat(64),
+      true,
+      30,
+    )
+    upsertWcsSubscription(third)
+    syncSubscriptions(controller)
+    await openScopeTab(controller)
 
-    const spy = vi.spyOn(controller, 'enterScopeInspector').mockImplementation(() => {})
-    q<HTMLButtonElement>('.ct-scope-select').click()
-    expect(spy).toHaveBeenCalledTimes(1)
+    const cards = [...q('[data-scope-cards]').querySelectorAll<HTMLElement>('.ct-scope-card')]
+    expect(cards).toHaveLength(2)
+    expect(cards[0]!.dataset.scopeCard).toBe(`sub:${DEFAULT_WCS_SUBSCRIPTION_URL}`)
+    expect(cards[0]!.querySelector('.ct-scope-card-title')?.textContent).toBe('Built-in rules')
+    expect(cards[0]!.querySelector('.ct-scope-card-badge')?.textContent).toBe('Built-in')
+    expect(cards[0]!.querySelector('.ct-scope-card-chevron')).not.toBeNull()
+    expect(cards[1]!.dataset.scopeCard).toBe('sub:https://rules.example.org/site.json')
+    expect(cards[1]!.querySelector('.ct-scope-card-title')?.textContent).toBe('Example site rules')
+    expect(cards[1]!.querySelector('.ct-scope-card-desc')?.textContent).toBe('Rules for example site')
+    expect(cards[1]!.querySelector('.ct-scope-card-meta')?.textContent).toBe('Just now')
+    expect(cards[1]!.querySelector<HTMLButtonElement>('[data-scope-switch]')?.getAttribute('aria-checked')).toBe('true')
   })
 
-  it('renders include, exclude, labels and invalid status entries', async () => {
+  it('shows unloaded and failed subscription states without duplicate text', async () => {
     const { controller, q } = await setup()
-    const key = getCurrentScopeKey()
-    let rule = createEmptyScopeRule(key)
-    rule = mergeScopeEntries(rule, [entryFor('#scope-a', 'Article body')], 'include', document)
-    rule = mergeScopeEntries(rule, [missingEntry('Missing area')], 'include', document)
-    rule = mergeScopeEntries(rule, [entryFor('#scope-b', 'Sidebar')], 'exclude', document)
-    controller.applyScopeRule(rule, false)
-    controller.openSettings('translate')
-    controller.setTranslateSubTab('scope')
-    await wait(20)
-
-    expect(q('[data-scope-mode]').textContent).toBe('Custom areas')
-    expect(q('[data-scope-count-include]').textContent).toBe('2')
-    expect(q('[data-scope-count-exclude]').textContent).toBe('1')
-    expect(q('.ct-scope-warning').classList.contains('hidden')).toBe(false)
-    expect(q('.ct-scope-warning').textContent).toContain('1')
-    const items = [...q('.ct-scope-list').querySelectorAll('.ct-scope-row')]
-    expect(items).toHaveLength(3)
-
-    const articleItem = items.find(item => item.textContent?.includes('Article body'))!
-    expect(articleItem.querySelector('.ct-scope-badge')?.textContent).toBe('Include')
-    expect(articleItem.querySelector('.ct-scope-badge-invalid')).toBeNull()
-    expect(articleItem.querySelector('.ct-scope-selector')?.textContent).toBe('#scope-a')
-    expect(articleItem.querySelector('[data-scope-role]')?.getAttribute('data-scope-role')).toBe('include')
-
-    const missingItem = items.find(item => item.textContent?.includes('Missing area'))!
-    expect(missingItem.classList.contains('is-invalid')).toBe(true)
-    expect(missingItem.querySelector('.ct-scope-badge')?.textContent).toBe('Include')
-    expect(missingItem.querySelector('.ct-scope-badge-invalid')?.textContent).toBe('Invalid')
-
-    const excludeItem = items.find(item => item.textContent?.includes('Sidebar'))!
-    expect(excludeItem.querySelector('.ct-scope-badge')?.textContent).toBe('Exclude')
-    expect(excludeItem.querySelector('[data-scope-role]')?.getAttribute('data-scope-role')).toBe('exclude')
-  })
-
-  it('removes entries from the list and keeps excludes after removing the last include', async () => {
-    const { controller, q } = await setup()
-    const key = getCurrentScopeKey()
-    const include = entryFor('#scope-a', 'Article body')
-    const exclude = entryFor('#scope-b', 'Sidebar')
-    let rule = createEmptyScopeRule(key)
-    rule = mergeScopeEntries(rule, [include], 'include', document)
-    rule = mergeScopeEntries(rule, [exclude], 'exclude', document)
-    controller.applyScopeRule(rule, false)
-    controller.openSettings('translate')
-    controller.setTranslateSubTab('scope')
-    await wait(20)
-
-    const removeInclude = q('.ct-scope-list').querySelector(`[data-scope-role="include"][data-scope-id="${include.id}"]`) as HTMLButtonElement
-    removeInclude.click()
-    await wait(20)
-
-    expect(controller.state.scope.rule.mode).toBe('all')
-    expect(controller.state.scope.rule.include).toHaveLength(0)
-    expect(controller.state.scope.rule.exclude).toHaveLength(1)
-    expect(q('[data-scope-mode]').textContent).toBe('Whole page')
-    expect(q('[data-scope-count-include]').textContent).toBe('0')
-    expect(q('[data-scope-count-exclude]').textContent).toBe('1')
-    expect(q('.ct-scope-list').querySelector(`[data-scope-role="exclude"][data-scope-id="${exclude.id}"]`)).toBeTruthy()
-  })
-
-  it('lists all saved site rules and deletes another site rule', async () => {
-    const { controller, q } = await setup()
-    const key = getCurrentScopeKey()
-    let rule = createEmptyScopeRule(key)
-    rule = mergeScopeEntries(rule, [entryFor('#scope-a', 'Article')], 'include', document)
-    controller.applyScopeRule(rule, false)
-    const other = createEmptyScopeRule('other.example.com')
-    other.mode = 'custom'
-    other.include = [createScopeEntry({ selector: '#other', fingerprint: { tag: 'div' } }, 'Other area')]
-    saveScopeRule(other)
-
-    controller.openSettings('translate')
-    controller.setTranslateSubTab('scope')
-    await wait(20)
-
-    expect(q('.ct-scope-sites-count').textContent).toBe('2')
-    const rows = [...q('.ct-scope-sites-list').querySelectorAll('.ct-scope-site-row')]
-    expect(rows).toHaveLength(2)
-    const otherRow = rows.find(row => row.textContent?.includes('other.example.com'))!
-    expect(otherRow.querySelector('.ct-scope-mode-pill')?.textContent).toBe('Custom areas')
-    expect(otherRow.textContent).toContain('Include 1')
-    expect(otherRow.textContent).toContain('Exclude 0')
-
-    q<HTMLButtonElement>('.ct-scope-sites-list [data-scope-site-delete="other.example.com"]').click()
-    await wait(20)
-    expect(loadScopeRule('other.example.com').include).toHaveLength(0)
-    expect(q('.ct-scope-sites-count').textContent).toBe('1')
-    expect(q('.ct-scope-sites-list').textContent).not.toContain('other.example.com')
-  })
-
-  it('scrolls the scope list with the wheel inside settings', async () => {
-    const { controller, q } = await setup()
-    const key = getCurrentScopeKey()
-    let rule = createEmptyScopeRule(key)
-    for (let i = 0; i < 16; i++) {
-      rule = mergeScopeEntries(rule, [createScopeEntry({ selector: `.item-${i}`, fingerprint: { tag: 'div' } }, `Item ${i}`)], 'include', document)
+    controller.state.wcsRules = {
+      ...controller.state.wcsRules,
+      subscriptions: [
+        ...controller.state.wcsRules.subscriptions,
+        {
+          sourceUrl: 'https://rules.example.org/pending.json',
+          enabled: true,
+        },
+        {
+          sourceUrl: 'https://rules.example.org/failed.json',
+          enabled: false,
+          ruleList: makeRuleList('org.example.failed', 'Failed rules', 'Cached rules with failed refresh'),
+          updatedAt: Date.now() - 2 * 60 * 60_000,
+          error: 'fetch-failed',
+        },
+      ],
     }
-    controller.applyScopeRule(rule, false)
-    controller.openSettings('translate')
-    controller.setTranslateSubTab('scope')
-    await wait(30)
-    const list = q<HTMLElement>('.ct-scope-list')
-    list.scrollIntoView({ block: 'center' })
-    await wait(30)
-    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
-    const rect = list.getBoundingClientRect()
-    const session = cdp() as unknown as CDPSession
-    await session.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: rect.left + rect.width / 2, y: rect.top + 40, deltaX: 0, deltaY: 300 })
-    await wait(120)
-    expect(list.scrollTop).toBeGreaterThan(0)
+    controller.notify()
+    await openScopeTab(controller)
+
+    const pending = q<HTMLElement>('[data-scope-card="sub:https://rules.example.org/pending.json"]')
+    expect(pending.querySelector('.ct-scope-card-title')?.textContent).toBe('rules.example.org')
+    expect(pending.querySelector('.ct-scope-card-desc')?.textContent).toBe('https://rules.example.org/pending.json')
+    expect(pending.querySelector('.ct-scope-card-meta')?.textContent).toBe('Not loaded yet')
+
+    const failed = q<HTMLElement>('[data-scope-card="sub:https://rules.example.org/failed.json"]')
+    expect(failed.querySelector('.ct-scope-card-meta')?.textContent).toContain('2 hr ago')
+    expect(failed.querySelector('.ct-scope-card-error')?.textContent).toContain('Failed to fetch rule list')
   })
 
-  it('asks for confirmation before resetting the site rule', async () => {
-    const { controller, root, q } = await setup()
-    const key = getCurrentScopeKey()
-    let rule = createEmptyScopeRule(key)
-    rule = mergeScopeEntries(rule, [entryFor('#scope-a', 'Article body')], 'include', document)
-    controller.applyScopeRule(rule, false)
-    controller.openSettings('translate')
-    controller.setTranslateSubTab('scope')
-    await wait(20)
+  it('toggles subscription enabled state from card switches', async () => {
+    const { controller, q } = await setup()
+    await openScopeTab(controller)
 
-    expect(q('.ct-scope-reset').classList.contains('hidden')).toBe(false)
-    q<HTMLButtonElement>('.ct-scope-reset').click()
+    const builtinSwitch = q<HTMLButtonElement>(`[data-scope-card="sub:${DEFAULT_WCS_SUBSCRIPTION_URL}"] [data-scope-switch]`)
+    builtinSwitch.click()
+    await wait(20)
+    expect(loadWcsSubscriptions()[0]?.enabled).toBe(false)
+    expect(controller.state.scopeDialog.open).toBe(false)
+  })
+
+  it('opens the built-in subscription dialog with editable URL and name and saves them', async () => {
+    const { controller, q } = await setup()
+    const builtin = createSubscriptionState(
+      DEFAULT_WCS_SUBSCRIPTION_URL,
+      makeRuleList('org.web-content-scope.builtin', 'Built-in rules', 'Official built-in WCS rule list'),
+      'b'.repeat(64),
+      true,
+      15,
+    )
+    upsertWcsSubscription(builtin)
+    syncSubscriptions(controller)
+    await openScopeTab(controller)
+
+    q<HTMLElement>(`[data-scope-card="sub:${DEFAULT_WCS_SUBSCRIPTION_URL}"]`).click()
+    await wait(20)
+    expect(q('#ct-scope-dialog-title').textContent).toBe('Subscription rules')
+    const nameInput = q<HTMLInputElement>('#ct-scope-sub-name')
+    const urlInput = q<HTMLInputElement>('#ct-scope-sub-url')
+    expect(nameInput.value).toBe('Built-in rules')
+    expect(urlInput.value).toBe(DEFAULT_WCS_SUBSCRIPTION_URL)
+    expect(urlInput.readOnly).toBe(false)
+    expect(q<HTMLButtonElement>('[data-scope-dialog-delete]').classList.contains('hidden')).toBe(true)
+    const intervalInput = q<HTMLInputElement>('#ct-scope-sub-interval')
+    expect(intervalInput.value).toBe('15')
+    expect(q('.ct-scope-label-row .ct-scope-field-hint')?.textContent).toContain('0')
+
+    nameInput.value = 'My built-in note'
+    intervalInput.value = '60'
+    q<HTMLButtonElement>('[data-scope-dialog-save]').click()
+    await wait(30)
+    expect(controller.state.scopeDialog.open).toBe(false)
+    const saved = loadWcsSubscriptions().find(item => item.sourceUrl === DEFAULT_WCS_SUBSCRIPTION_URL)
+    expect(saved?.updateInterval).toBe(60)
+    expect(saved?.name).toBe('My built-in note')
+    const card = q<HTMLElement>(`[data-scope-card="sub:${DEFAULT_WCS_SUBSCRIPTION_URL}"]`)
+    expect(card.querySelector('.ct-scope-card-title')?.textContent).toBe('My built-in note')
+    expect(card.querySelector('.ct-scope-card-badge')?.textContent).toBe('Built-in')
+  })
+
+  it('edits and deletes a third-party subscription from the dialog', async () => {
+    const { controller, q } = await setup()
+    const third = createSubscriptionState(
+      'https://rules.example.org/site.json',
+      makeRuleList('org.example.site', 'Example site rules', 'Rules for example site'),
+      'c'.repeat(64),
+      true,
+      10,
+    )
+    upsertWcsSubscription(third)
+    syncSubscriptions(controller)
+    await openScopeTab(controller)
+
+    q<HTMLElement>('[data-scope-card="sub:https://rules.example.org/site.json"]').click()
+    await wait(20)
+    const urlInput = q<HTMLInputElement>('#ct-scope-sub-url')
+    expect(urlInput.readOnly).toBe(false)
+    expect(q<HTMLButtonElement>('[data-scope-dialog-delete]').classList.contains('hidden')).toBe(false)
+
+    const intervalInput = q<HTMLInputElement>('#ct-scope-sub-interval')
+    intervalInput.value = '120'
+    q<HTMLButtonElement>('[data-scope-dialog-save]').click()
+    await wait(30)
+    expect(loadWcsSubscriptions().find(item => item.sourceUrl === 'https://rules.example.org/site.json')?.updateInterval).toBe(120)
+
+    q<HTMLElement>('[data-scope-card="sub:https://rules.example.org/site.json"]').click()
+    await wait(20)
+    q<HTMLButtonElement>('[data-scope-dialog-delete]').click()
     await wait(20)
     expect(controller.state.confirm.open).toBe(true)
-    expect(controller.state.confirm.title).toBe('Reset site translation rule')
-    expect(controller.state.confirm.tone).toBe('danger')
-    expect(controller.state.confirm.icon).toBe('trash')
-    expect(controller.state.scope.rule.include).toHaveLength(1)
-
     controller.confirmOk()
     await wait(20)
+    expect(controller.state.scopeDialog.open).toBe(false)
+    expect(loadWcsSubscriptions().some(item => item.sourceUrl === 'https://rules.example.org/site.json')).toBe(false)
+    expect(q('[data-scope-cards]').querySelector('[data-scope-card="sub:https://rules.example.org/site.json"]')).toBeNull()
+  })
 
-    expect(controller.state.scope.rule.mode).toBe('all')
-    expect(controller.state.scope.rule.include).toHaveLength(0)
-    expect(controller.state.scope.rule.exclude).toHaveLength(0)
-    expect(loadScopeRule(key).include).toHaveLength(0)
-    expect(q('[data-scope-mode]').textContent).toBe('Whole page')
-    expect(root.querySelector('.ct-scope-list .ct-scope-row')).toBeNull()
-    expect(q('.ct-scope-reset').classList.contains('hidden')).toBe(true)
+  it('does not store the old title as a custom name when only the subscription URL changes', async () => {
+    const { controller, q } = await setup()
+    const third = createSubscriptionState(
+      'https://rules.example.org/old.json',
+      makeRuleList('org.example.old', 'Old title', 'Old description'),
+      'd'.repeat(64),
+      true,
+    )
+    upsertWcsSubscription(third)
+    syncSubscriptions(controller)
+    await openScopeTab(controller)
+
+    q<HTMLElement>('[data-scope-card="sub:https://rules.example.org/old.json"]').click()
+    await wait(20)
+    const urlInput = q<HTMLInputElement>('#ct-scope-sub-url')
+    expect(urlInput.value).toBe('https://rules.example.org/old.json')
+    urlInput.value = 'https://rules.example.org/new.json'
+
+    setGmRequestHandler((options) => {
+      const bytes = new TextEncoder().encode(JSON.stringify(
+        makeRuleList('org.example.new', 'New title', 'New description'),
+      ))
+      options.onload({ status: 200, response: bytes.buffer, responseText: '' })
+    })
+    q<HTMLButtonElement>('[data-scope-dialog-save]').click()
+    await wait(60)
+
+    const saved = loadWcsSubscriptions().find(item => item.sourceUrl === 'https://rules.example.org/new.json')
+    expect(saved?.ruleList?.meta.title).toBe('New title')
+    expect(saved?.name).toBeUndefined()
+    const card = q<HTMLElement>('[data-scope-card="sub:https://rules.example.org/new.json"]')
+    expect(card.querySelector('.ct-scope-card-title')?.textContent).toBe('New title')
+    setGmRequestHandler(undefined)
+  })
+
+  it('does not store the fallback hostname as a custom name when an unloaded subscription URL changes', async () => {
+    const { controller, q } = await setup()
+    const pending = {
+      sourceUrl: 'https://rules.example.org/pending.json',
+      enabled: true,
+    }
+    controller.state.wcsRules = {
+      ...controller.state.wcsRules,
+      subscriptions: [...controller.state.wcsRules.subscriptions, pending],
+    }
+    controller.notify()
+    await openScopeTab(controller)
+
+    q<HTMLElement>('[data-scope-card="sub:https://rules.example.org/pending.json"]').click()
+    await wait(20)
+    const nameInput = q<HTMLInputElement>('#ct-scope-sub-name')
+    const urlInput = q<HTMLInputElement>('#ct-scope-sub-url')
+    expect(nameInput.value).toBe('rules.example.org')
+    urlInput.value = 'https://rules.example.org/new-unloaded.json'
+
+    setGmRequestHandler((options) => {
+      const bytes = new TextEncoder().encode(JSON.stringify(
+        makeRuleList('org.example.unloaded', 'Unloaded new title', 'New description'),
+      ))
+      options.onload({ status: 200, response: bytes.buffer, responseText: '' })
+    })
+    q<HTMLButtonElement>('[data-scope-dialog-save]').click()
+    await wait(60)
+
+    const saved = loadWcsSubscriptions().find(item => item.sourceUrl === 'https://rules.example.org/new-unloaded.json')
+    expect(saved?.ruleList?.meta.title).toBe('Unloaded new title')
+    expect(saved?.name).toBeUndefined()
+    expect(q<HTMLElement>('[data-scope-card="sub:https://rules.example.org/new-unloaded.json"]')
+      .querySelector('.ct-scope-card-title')
+      ?.textContent).toBe('Unloaded new title')
+    setGmRequestHandler(undefined)
+  })
+
+  it('opens add subscription dialog and keeps it open on invalid URL with inline error', async () => {
+    const { controller, q } = await setup()
+    await openScopeTab(controller)
+    const addBtn = q<HTMLButtonElement>('[data-scope-add]')
+    addBtn.click()
+    await wait(20)
+
+    expect(q('#ct-scope-dialog-title').textContent).toBe('Subscription rules')
+    expect(q<HTMLButtonElement>('[data-scope-dialog-refresh]').classList.contains('hidden')).toBe(true)
+    expect(q<HTMLButtonElement>('[data-scope-dialog-delete]').classList.contains('hidden')).toBe(true)
+    const urlInput = q<HTMLInputElement>('#ct-scope-sub-url')
+    expect(urlInput.value).toBe('')
+    urlInput.value = 'ftp://rules.example.org/rules.json'
+    q<HTMLButtonElement>('[data-scope-dialog-save]').click()
+    await wait(30)
+
+    expect(controller.state.scopeDialog.open).toBe(true)
+    expect(urlInput.value).toBe('ftp://rules.example.org/rules.json')
+    expect(q('.ct-scope-dialog .ct-scope-warning').classList.contains('hidden')).toBe(false)
+    expect(q('.ct-scope-dialog .ct-scope-warning').textContent).toContain('http://')
+  })
+
+  it('closes the dialog from cancel and backdrop', async () => {
+    const { controller, q } = await setup()
+    await openScopeTab(controller)
+    q<HTMLButtonElement>('[data-scope-add]').click()
+    await wait(20)
+    q<HTMLButtonElement>('[data-scope-dialog-cancel]').click()
+    await wait(20)
+    expect(controller.state.scopeDialog.open).toBe(false)
+    expect(q('.ct-scope-dialog').closest('.ct-backdrop')?.classList.contains('hidden')).toBe(true)
   })
 })

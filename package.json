@@ -19,6 +19,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@web-content-scope/core": "file:../../../OpenSource/Web/WCS/packages/core",
     "tinydateformat2": "^1.0.0"
   },
   "devDependencies": {

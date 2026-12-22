@@ -4,7 +4,8 @@ export type Mode = 'bilingual' | 'replace'
 
 export const PREFIX = 'ct'
 export const STORAGE_CONFIG_KEY = `${PREFIX}-config`
-export const STORAGE_SCOPE_RULES_KEY = `${PREFIX}-scope-rules-v1`
+export const STORAGE_WCS_RULES_KEY = `${PREFIX}-wcs-rules-v1`
+export const STORAGE_LOCAL_WCS_RULES_KEY = `${PREFIX}-wcs-local-v1`
 
 export const BILINGUAL_CONTAINER = `${PREFIX}-bilingual-container`
 export const BILINGUAL_PARAGRAPH = `${PREFIX}-bilingual-paragraph`

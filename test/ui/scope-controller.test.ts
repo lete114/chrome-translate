@@ -1,11 +1,11 @@
+import type { RuleList } from '@web-content-scope/core'
 import type { Config } from '../../src/ui/config'
 import type { AppController } from '../../src/ui/controller'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cdp } from 'vitest/browser'
-import { createEmptyScopeRule, createScopeEntry, mergeScopeEntries } from '../../src/core/scope/rule'
-import { buildLocator } from '../../src/core/scope/selector'
-import { getCurrentScopeKey, loadScopeRule, saveScopeRule } from '../../src/core/scope/store'
 import { mountFixture } from './fixture'
+
+vi.mock('../../src/ui/frame', () => ({ isTopFrame: () => true }))
 
 interface CDPSession {
   send: (method: string, params?: Record<string, unknown>) => Promise<unknown>
@@ -24,20 +24,13 @@ function wait(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-function entryFor(selector: string) {
-  const el = document.querySelector(selector)
-  if (!el) {
-    throw new Error(`Missing selector: ${selector}`)
+function createRuleList(rules: RuleList['rules']): RuleList {
+  return {
+    format: 'wcs/1.0-draft',
+    meta: { id: 'org.example.rules', version: '1.0.0' },
+    matches: [{ id: 'example', include: [{ pathname: '/*' }] }],
+    rules: rules.map(rule => ({ ...rule, match: 'example' })),
   }
-  const locator = buildLocator(el)
-  if (!locator) {
-    throw new Error(`Cannot build locator: ${selector}`)
-  }
-  return createScopeEntry(locator, selector)
-}
-
-function missingEntry() {
-  return createScopeEntry({ selector: '.missing', fingerprint: { tag: 'p' } }, 'missing')
 }
 
 function installFakeRenderer(controller: AppController) {
@@ -45,6 +38,8 @@ function installFakeRenderer(controller: AppController) {
   const starts: any[] = []
   const stops: number[] = []
   const clears: number[] = []
+  const areaElements: Element[] = []
+  const translated = new WeakSet<Element>()
   const instance = {
     language: { from: 'en', to: 'zh-CN' },
     translator: {
@@ -57,6 +52,40 @@ function installFakeRenderer(controller: AppController) {
     setLanguage: vi.fn(),
     clearElements: vi.fn(() => {
       clears.push(Date.now())
+      for (const el of areaElements.splice(0)) {
+        translated.delete(el)
+      }
+    }),
+    isElementTranslated: vi.fn((el: Element) => {
+      let current: Element | null = el
+      while (current) {
+        if (translated.has(current)) {
+          return true
+        }
+        current = current.parentElement
+      }
+      return false
+    }),
+    addAreaElement: vi.fn((el: Element) => {
+      if (areaElements.includes(el)) {
+        return false
+      }
+      areaElements.push(el)
+      translated.add(el)
+      return true
+    }),
+    hasAreaTranslations: vi.fn(() => areaElements.length > 0),
+    removeAreaElementTranslation: vi.fn((el: Element) => {
+      const index = areaElements.indexOf(el)
+      if (index !== -1) {
+        areaElements.splice(index, 1)
+      }
+      translated.delete(el)
+    }),
+    clearAreaTranslations: vi.fn(() => {
+      for (const el of areaElements.splice(0)) {
+        translated.delete(el)
+      }
     }),
     useHTML: false,
     batchSize: 6,
@@ -72,6 +101,9 @@ function installFakeRenderer(controller: AppController) {
       starts.push(scope)
       state.running = true
       instance.isRunning = true
+      for (const el of scope?.includeElements ?? []) {
+        translated.add(el)
+      }
     }),
     stop: vi.fn(() => {
       stops.push(Date.now())
@@ -80,7 +112,7 @@ function installFakeRenderer(controller: AppController) {
     }),
   }
   ;(controller as any).renderer = fake
-  return { fake, starts, stops, clears, state }
+  return { fake, starts, stops, clears, state, translated, areaElements }
 }
 
 describe('translation scope controller lifecycle', () => {
@@ -99,8 +131,8 @@ describe('translation scope controller lifecycle', () => {
     await setColorScheme('light')
   })
 
-  async function setup(overrides?: Partial<Config>) {
-    mounted = await mountFixture(overrides)
+  async function setup(overrides?: Partial<Config>, wcsRuleLists: RuleList[] = []) {
+    mounted = await mountFixture(overrides, { wcsRuleLists })
     document.body.append(mounted.host)
     return { controller: mounted.controller, host: mounted.host }
   }
@@ -108,17 +140,24 @@ describe('translation scope controller lifecycle', () => {
   function addFixture() {
     const wrapper = document.createElement('div')
     wrapper.id = 'scope-fixture'
+    wrapper.style.cssText = 'position:absolute;left:40px;top:160px;width:320px;font-size:16px;'
     wrapper.innerHTML = '<article id="scope-a"><p>Article text</p></article><aside id="scope-b"><p>Sidebar text</p></aside>'
     document.body.appendChild(wrapper)
     return wrapper
   }
 
-  it('starts translation with the resolved custom include scope', async () => {
-    const { controller } = await setup()
+  it('starts rule translation when WCS rules match and marks source as wcs', async () => {
+    const rules = createRuleList([
+      {
+        name: 'article',
+        match: '',
+        semantics: ['article'],
+        locators: [{ name: 'primary', type: 'css', value: '#scope-a' }],
+      },
+    ])
+    const { controller } = await setup({}, [rules])
     addFixture()
     const { fake, starts } = installFakeRenderer(controller)
-    const rule = mergeScopeEntries(createEmptyScopeRule(getCurrentScopeKey()), [entryFor('#scope-a')], 'include', document)
-    controller.state.scope.rule = rule
 
     controller.toggleTranslate()
     await wait(40)
@@ -126,88 +165,48 @@ describe('translation scope controller lifecycle', () => {
     expect(fake.start).toHaveBeenCalledTimes(1)
     expect(starts[0]?.mode).toBe('custom')
     expect(starts[0]?.includeElements).toEqual([document.querySelector('#scope-a')])
+    expect(starts[0]?.source).toBe('wcs')
     expect(controller.state.ball.translated).toBe(true)
+    expect(controller.state.ball.translationSource).toBe('wcs')
   })
 
-  it('blocks lost rules and offers reselect, global, and cancel actions', async () => {
-    const { controller } = await setup()
+  it('falls back to whole page when no WCS rule matches and disables area mode', async () => {
+    const { controller } = await setup({}, [])
     addFixture()
-    const { fake, starts } = installFakeRenderer(controller)
-    controller.state.scope.rule = {
-      ...createEmptyScopeRule(getCurrentScopeKey()),
-      mode: 'custom',
-      include: [missingEntry()],
-    }
+    const { starts } = installFakeRenderer(controller)
 
     controller.toggleTranslate()
     await wait(40)
 
-    expect(fake.start).not.toHaveBeenCalled()
-    expect(controller.state.ball.translated).toBe(false)
-    expect(controller.state.confirm.open).toBe(true)
-    expect(controller.state.confirm.tone).toBe('warning')
-    expect(controller.state.confirm.icon).toBe('alertTriangle')
-    expect(controller.state.confirm.extraText).toBeTruthy()
-    expect(controller.state.confirm.cancelText).toBeTruthy()
-    expect(controller.state.confirm.confirmText).toBeTruthy()
-    expect(starts).toHaveLength(0)
-  })
-
-  it('silently skips entries that only belong to another path', async () => {
-    const { controller } = await setup()
-    addFixture()
-    const { fake } = installFakeRenderer(controller)
-    const otherPath = `${location.pathname}/other`
-    controller.state.scope.rule = {
-      ...createEmptyScopeRule(getCurrentScopeKey()),
-      mode: 'custom',
-      include: [createScopeEntry({ selector: '.missing', fingerprint: { tag: 'p' } }, 'missing', otherPath)],
-    }
-
-    controller.toggleTranslate()
-    await wait(40)
-
-    expect(fake.start).not.toHaveBeenCalled()
-    expect(controller.state.ball.translated).toBe(false)
-    expect(controller.state.confirm.open).toBe(false)
-  })
-
-  it('switches a lost rule to whole-page translation from the extra action', async () => {
-    const { controller } = await setup()
-    addFixture()
-    const { fake, starts } = installFakeRenderer(controller)
-    const key = getCurrentScopeKey()
-    controller.state.scope.rule = {
-      ...createEmptyScopeRule(key),
-      mode: 'custom',
-      include: [missingEntry()],
-      exclude: [entryFor('#scope-b')],
-    }
-    saveScopeRule(controller.state.scope.rule)
-
-    controller.toggleTranslate()
-    await wait(40)
-    controller.confirmExtra()
-    await wait(40)
-
-    const stored = loadScopeRule(key)
-    expect(stored.mode).toBe('all')
-    expect(stored.include).toHaveLength(0)
-    expect(stored.exclude).toHaveLength(1)
-    expect(fake.start).toHaveBeenCalledTimes(1)
     expect(starts[0]?.mode).toBe('all')
-    expect(controller.state.ball.translated).toBe(true)
+    expect(starts[0]?.source).toBe('all')
+    expect(starts[0]?.includeElements).toEqual([document.body])
+    expect(controller.state.ball.translationSource).toBe('all')
+
+    controller.enterAreaMode()
+    expect(controller.state.areaMode).toBe(false)
+    expect(controller.state.toast.visible).toBe(true)
+    expect(document.querySelector('chrome-translate-area-picker')).toBeNull()
   })
 
-  it('continues with valid includes and shows a toast for partial rules', async () => {
-    const { controller } = await setup()
+  it('continues with valid rules and shows a toast for partial rules', async () => {
+    const rules = createRuleList([
+      {
+        name: 'article',
+        match: '',
+        semantics: ['article'],
+        locators: [{ name: 'primary', type: 'css', value: '#scope-a' }],
+      },
+      {
+        name: 'broken',
+        match: '',
+        semantics: ['article'],
+        locators: [{ name: 'primary', type: 'css', value: 'div[' }],
+      },
+    ])
+    const { controller } = await setup({}, [rules])
     addFixture()
     const { fake, starts } = installFakeRenderer(controller)
-    controller.state.scope.rule = {
-      ...createEmptyScopeRule(getCurrentScopeKey()),
-      mode: 'custom',
-      include: [entryFor('#scope-a'), missingEntry()],
-    }
 
     controller.toggleTranslate()
     await wait(40)
@@ -216,67 +215,179 @@ describe('translation scope controller lifecycle', () => {
     expect(starts[0]?.status).toBe('partial')
     expect(starts[0]?.includeElements).toEqual([document.querySelector('#scope-a')])
     expect(controller.state.toast.visible).toBe(true)
-    expect(controller.state.toast.message).toBeTruthy()
   })
 
-  it('restarts active translation when applying a new rule', async () => {
-    const { controller } = await setup()
+  it('stops and clears translation on second ball click and resets source', async () => {
+    const rules = createRuleList([
+      {
+        name: 'article',
+        match: '',
+        semantics: ['article'],
+        locators: [{ name: 'primary', type: 'css', value: '#scope-a' }],
+      },
+    ])
+    const { controller } = await setup({}, [rules])
     addFixture()
-    const { fake, starts, stops, clears } = installFakeRenderer(controller)
-    const key = getCurrentScopeKey()
-    controller.state.scope.rule = mergeScopeEntries(createEmptyScopeRule(key), [entryFor('#scope-a')], 'include', document)
+    const { stops, clears } = installFakeRenderer(controller)
+
     controller.toggleTranslate()
     await wait(40)
-    expect(starts).toHaveLength(1)
+    expect(controller.state.ball.translated).toBe(true)
 
-    const nextRule = mergeScopeEntries(createEmptyScopeRule(key), [entryFor('#scope-b')], 'include', document)
-    controller.applyScopeRule(nextRule, true)
+    controller.toggleTranslate()
     await wait(40)
 
     expect(stops.length).toBeGreaterThanOrEqual(1)
     expect(clears.length).toBeGreaterThanOrEqual(1)
-    expect(fake.start).toHaveBeenCalledTimes(2)
-    expect(starts[1]?.includeElements).toEqual([document.querySelector('#scope-b')])
-    expect(controller.state.ball.translated).toBe(true)
+    expect(controller.state.ball.translated).toBe(false)
+    expect(controller.state.ball.translationSource).toBeNull()
   })
 
-  it('does not clear stored scope rules when resetting config to defaults', async () => {
-    const { controller } = await setup()
+  it('enters area mode from the floating ball action and exits on Escape', async () => {
+    const { controller } = await setup({}, [])
     addFixture()
-    const key = getCurrentScopeKey()
-    const rule = mergeScopeEntries(createEmptyScopeRule(key), [entryFor('#scope-a')], 'include', document)
-    saveScopeRule(rule)
-    controller.state.scope.rule = rule
+    installFakeRenderer(controller)
 
-    controller.resetToDefault()
-    controller.confirmOk()
+    controller.toggleAreaMode()
+    await wait(20)
+    expect(controller.state.areaMode).toBe(true)
+    expect(document.querySelector('chrome-translate-area-picker')).not.toBeNull()
+    expect(mounted!.host.shadowRoot!.querySelector<HTMLElement>('.ct-fab')?.dataset.areaHidden).toBe('true')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await wait(220)
+    expect(controller.state.areaMode).toBe(false)
+    expect(document.querySelector('chrome-translate-area-picker')).toBeNull()
+    expect(mounted!.host.shadowRoot!.querySelector<HTMLElement>('.ct-fab')?.dataset.areaHidden).toBe('false')
+  })
+
+  it('exits area mode and clears history when the URL changes', async () => {
+    const { controller } = await setup({}, [])
+    addFixture()
+    installFakeRenderer(controller)
+    const originalUrl = location.href
+
+    controller.enterAreaMode()
+    expect(controller.state.areaMode).toBe(true)
+    controller.state.ball.translated = true
+    controller.state.ball.translationSource = 'area'
+    ;(controller as any).areaUndoStack.push(document.querySelector('#scope-a'))
+
+    history.pushState({}, '', `${location.pathname}?spa-route=1`)
+    await wait(650)
+
+    expect(controller.state.areaMode).toBe(false)
+    expect(document.querySelector('chrome-translate-area-picker')).toBeNull()
+    expect((controller as any).areaUndoStack).toEqual([])
+    history.replaceState({}, '', originalUrl)
+    await wait(50)
+  })
+
+  it('translates area elements incrementally and skips already translated elements', async () => {
+    const rules = createRuleList([
+      {
+        name: 'article',
+        match: '',
+        semantics: ['article'],
+        locators: [{ name: 'primary', type: 'css', value: '#scope-a' }],
+      },
+    ])
+    const { controller } = await setup({}, [rules])
+    addFixture()
+    const { fake, starts, translated } = installFakeRenderer(controller)
+    const aside = document.querySelector('#scope-b') as Element
+    const para = document.querySelector('#scope-a p') as Element
+
+    controller.toggleTranslate()
     await wait(40)
+    expect(fake.start).toHaveBeenCalledTimes(1)
 
-    expect(loadScopeRule(key).mode).toBe('custom')
-    expect(loadScopeRule(key).include).toHaveLength(1)
+    await (controller as any).translateAreaElement(aside)
+    expect(fake.instance.addAreaElement).toHaveBeenCalledWith(aside)
+    expect(controller.state.ball.translated).toBe(true)
+    expect(controller.state.ball.translationSource).toBe('wcs')
+
+    await (controller as any).translateAreaElement(para)
+    expect(fake.instance.addAreaElement).toHaveBeenCalledTimes(1)
+    expect(starts).toHaveLength(1)
+    expect(fake.instance.isElementTranslated).toHaveBeenCalledWith(para)
+    expect(translated.has(para)).toBe(false)
+    expect(translated.has(document.querySelector('#scope-a')!)).toBe(true)
   })
 
-  it('removing the last include returns to all mode and keeps excludes', async () => {
-    const { controller } = await setup()
+  it('undoes and redoes area translation steps in order', async () => {
+    const rules = createRuleList([
+      {
+        name: 'article',
+        match: '',
+        semantics: ['article'],
+        locators: [{ name: 'primary', type: 'css', value: '#scope-a' }],
+      },
+    ])
+    const { controller } = await setup({}, [rules])
     addFixture()
-    const key = getCurrentScopeKey()
-    const include = entryFor('#scope-a')
-    const exclude = entryFor('#scope-b')
-    const rule = mergeScopeEntries(
-      mergeScopeEntries(createEmptyScopeRule(key), [include], 'include', document),
-      [exclude],
-      'exclude',
-      document,
-    )
-    saveScopeRule(rule)
-    controller.state.scope.rule = rule
+    const { fake } = installFakeRenderer(controller)
+    const aside = document.querySelector('#scope-b') as Element
 
-    controller.removeScopeRuleEntry('include', include.id)
+    controller.toggleTranslate()
+    await wait(40)
+    await (controller as any).translateAreaElement(aside)
+    expect(fake.instance.addAreaElement).toHaveBeenCalledTimes(1)
 
-    expect(controller.state.scope.rule.mode).toBe('all')
-    expect(controller.state.scope.rule.include).toHaveLength(0)
-    expect(controller.state.scope.rule.exclude).toHaveLength(1)
-    expect(loadScopeRule(key).mode).toBe('all')
-    expect(loadScopeRule(key).exclude).toHaveLength(1)
+    ;(controller as any).undoAreaTranslation()
+    expect(fake.instance.removeAreaElementTranslation).toHaveBeenCalledWith(aside)
+    expect(controller.state.ball.translated).toBe(true)
+    expect(controller.state.ball.translationSource).toBe('wcs')
+
+    await (controller as any).redoAreaTranslation()
+    expect(fake.instance.addAreaElement).toHaveBeenCalledTimes(2)
+    expect((controller as any).areaUndoStack).toEqual([aside])
+    expect((controller as any).areaRedoStack).toEqual([])
+  })
+
+  it('does not push duplicate area history when the same element is added twice', async () => {
+    const { controller } = await setup({}, [])
+    addFixture()
+    installFakeRenderer(controller)
+    const aside = document.querySelector('#scope-b') as Element
+
+    const first = await (controller as any).translateAreaElement(aside)
+    const second = await (controller as any).translateAreaElement(aside)
+
+    expect(first).toBe(true)
+    expect(second).toBe(false)
+    expect((controller as any).areaUndoStack).toEqual([aside])
+  })
+
+  it('drops an in-flight area pick after exiting area mode', async () => {
+    const { controller } = await setup({ provider: 'chrome' }, [])
+    addFixture()
+    const { fake } = installFakeRenderer(controller)
+    const aside = document.querySelector('#scope-b') as Element
+
+    controller.enterAreaMode()
+    expect(controller.state.areaMode).toBe(true)
+    const pending = (controller as any).translateAreaElement(aside) as Promise<boolean>
+    controller.exitAreaMode(false)
+
+    await expect(pending).resolves.toBe(false)
+    expect(fake.start).not.toHaveBeenCalled()
+    expect(fake.instance.addAreaElement).not.toHaveBeenCalled()
+    expect((controller as any).areaUndoStack).toEqual([])
+  })
+
+  it('starts area-only translation when no page translation is active', async () => {
+    const { controller } = await setup({}, [])
+    addFixture()
+    const { fake, starts } = installFakeRenderer(controller)
+    const aside = document.querySelector('#scope-b') as Element
+
+    await (controller as any).translateAreaElement(aside)
+
+    expect(fake.start).toHaveBeenCalledTimes(1)
+    expect(starts[0]?.source).toBe('area')
+    expect(starts[0]?.includeElements).toEqual([aside])
+    expect(controller.state.ball.translated).toBe(true)
+    expect(controller.state.ball.translationSource).toBe('area')
   })
 })

@@ -231,7 +231,7 @@ describe('ui interactions', () => {
     expect(q('.ct-panel-translate [data-val="bilingual"]').textContent).toBe('双语')
     expect(q('.ct-panel-translate [data-val="replace"]').textContent).toBe('替换')
     expect(q('.ct-panel-translate [data-val="chrome"]').textContent).toBe('Chrome 内置 AI')
-    expect(q('.ct-panel-translate [data-val="openai"]').textContent).toBe('OpenAI API')
+    expect(q('.ct-panel-translate [data-val="openai"]').textContent).toBe('OpenAI Responses API')
 
     // Unknown configured language codes also fall back to localized display names
     controller.state.config.language.to = 'en-US'
@@ -817,7 +817,7 @@ describe('ui interactions', () => {
     expect(controller.state.selection.loading).toBe(true)
     expect(q('.ct-popover').classList.contains('hidden')).toBe(false)
     expect(q('.ct-popover-body .ct-skeleton')).not.toBeNull()
-    expect(q('.ct-popover-foot').textContent).toContain('OpenAI · gpt-4o-mini')
+    expect(q('.ct-popover-foot').textContent).toContain('OpenAI Responses API · gpt-4o-mini')
     expect(q('.ct-popover-foot').textContent).toContain('Cached')
 
     resolveTranslate('你好，世界')
@@ -887,6 +887,7 @@ describe('ui interactions', () => {
     expect(controller.state.ball.translated).toBe(true)
     expect(ball.dataset.state).toBe('translated')
     expect(main.getAttribute('aria-label')).toBe('Restore original')
+    expect(q('.ct-fab-main svg')?.classList.contains('ct-icon-check')).toBe(true)
 
     controller.state.ball.busy = true
     controller.notify()
@@ -901,6 +902,7 @@ describe('ui interactions', () => {
     await wait(20)
     expect(ball.dataset.state).toBe('translated')
     expect(main.getAttribute('aria-busy')).toBe('false')
+    expect(q('.ct-fab-main svg')?.classList.contains('ct-icon-check')).toBe(true)
 
     main.click()
     expect(fake.stop).toHaveBeenCalledTimes(1)
@@ -931,7 +933,7 @@ describe('ui interactions', () => {
     expect(ball.style.top).toBe('29%')
     expect((gmStore.get('ct-config') as any).side).toBe('left')
 
-    // Hover expands vertically on the left side, main stays above settings above scope
+    // Hover expands vertically on the left side, main stays above scope above settings
     await moveMouse(20, 206)
     await wait(260)
     const scope = q<HTMLButtonElement>('.ct-fab-scope')
@@ -946,8 +948,8 @@ describe('ui interactions', () => {
     expect(ballRect.left).toBeCloseTo(0, 0)
     expect(mainRect.top).toBeGreaterThanOrEqual(ballRect.top)
     expect(scopeRect.bottom).toBeLessThanOrEqual(ballRect.bottom)
-    expect(mainRect.bottom).toBeLessThanOrEqual(settingsRect.top)
-    expect(settingsRect.bottom).toBeLessThanOrEqual(scopeRect.top)
+    expect(mainRect.bottom).toBeLessThanOrEqual(scopeRect.top)
+    expect(scopeRect.bottom).toBeLessThanOrEqual(settingsRect.top)
   })
 
   it('keeps the capsule collapsed after drag release until the next pointer move', async () => {
@@ -986,7 +988,7 @@ describe('ui interactions', () => {
   it('opens the scope inspector from the floating ball quick action', async () => {
     await page.viewport(900, 640)
     const { controller, q } = await setup()
-    const spy = vi.spyOn(controller, 'enterScopeInspector').mockImplementation(() => {})
+    const spy = vi.spyOn(controller, 'toggleAreaMode').mockImplementation(() => {})
     q<HTMLButtonElement>('.ct-fab-scope').click()
     expect(spy).toHaveBeenCalledTimes(1)
     expect(q('.ct-fab-scope').getAttribute('aria-label')).toBe('Select areas')
@@ -1057,8 +1059,8 @@ describe('ui interactions', () => {
     const mainRect = main.getBoundingClientRect()
     const settingsRect = settings.getBoundingClientRect()
     const scopeRect = scope.getBoundingClientRect()
-    expect(scopeRect.bottom).toBeLessThanOrEqual(settingsRect.top)
-    expect(settingsRect.bottom).toBeLessThanOrEqual(mainRect.top)
+    expect(settingsRect.bottom).toBeLessThanOrEqual(scopeRect.top)
+    expect(scopeRect.bottom).toBeLessThanOrEqual(mainRect.top)
     expect(mainRect.bottom).toBeLessThanOrEqual(expandedRect.bottom)
   })
 

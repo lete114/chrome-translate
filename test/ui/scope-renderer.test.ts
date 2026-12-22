@@ -1,12 +1,12 @@
 import type { ITranslateOptions, ITranslationProvider } from '../../src/core/translator'
+import type { TranslationScope } from '../../src/core/wcs/translationScope'
 import type { LFUCache } from '../../src/utils/LFUCache'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Renderer } from '../../src/core/renderer'
-import { createEmptyScopeRule, createScopeEntry, isElementInScope, mergeScopeEntries, resolveScope } from '../../src/core/scope/rule'
-import { buildLocator } from '../../src/core/scope/selector'
 import { TextExtractor } from '../../src/core/textExtractor'
 import { Translator } from '../../src/core/translator'
-import { BILINGUAL_LOADING, BILINGUAL_PARAGRAPH, GENERATED_ATTR, ORIGINAL_ATTR, PAGE_STYLE_ID } from '../../src/utils/constant'
+import { isElementInScope } from '../../src/core/wcs/translationScope'
+import { BILINGUAL_CONTAINER, BILINGUAL_LOADING, BILINGUAL_PARAGRAPH, GENERATED_ATTR, ORIGINAL_ATTR, PAGE_STYLE_ID, TRANSLATE_ATTR } from '../../src/utils/constant'
 
 class RecordingProvider implements ITranslationProvider {
   requested: string[] = []
@@ -58,27 +58,21 @@ async function waitUntil(check: () => boolean, timeout = 2500): Promise<void> {
   }
 }
 
-function entryFor(selector: string) {
-  const el = document.querySelector(selector)
-  if (!el) {
-    throw new Error(`Missing selector: ${selector}`)
+function scopeFrom(include: string[], exclude: string[] = []): TranslationScope {
+  const elements = (selectors: string[]) => selectors.map((selector) => {
+    const el = document.querySelector(selector)
+    if (!el) {
+      throw new Error(`Missing selector: ${selector}`)
+    }
+    return el
+  })
+  return {
+    mode: 'custom',
+    includeElements: elements(include),
+    excludeElements: elements(exclude),
+    status: 'ok',
+    source: 'area',
   }
-  const locator = buildLocator(el)
-  if (!locator) {
-    throw new Error(`Cannot build locator: ${selector}`)
-  }
-  return createScopeEntry(locator, selector)
-}
-
-function scopeFrom(include: string[], exclude: string[] = []) {
-  let rule = createEmptyScopeRule('test.example.com')
-  for (const selector of include) {
-    rule = mergeScopeEntries(rule, [entryFor(selector)], 'include', document)
-  }
-  for (const selector of exclude) {
-    rule = mergeScopeEntries(rule, [entryFor(selector)], 'exclude', document)
-  }
-  return resolveScope(rule, document)
 }
 
 describe('renderer translation scope', () => {
@@ -157,9 +151,13 @@ describe('renderer translation scope', () => {
     fixture.innerHTML = '<article id="a"><p>Article text</p></article><aside id="b"><p>Sidebar text</p></aside>'
     const provider = new RecordingProvider()
     renderer = createRenderer(provider)
-    let rule = mergeScopeEntries(createEmptyScopeRule('test.example.com'), [entryFor('#b')], 'exclude', document)
-    const firstScope = resolveScope(rule, document)
-    const asideEntry = rule.exclude[0]!
+    const firstScope: TranslationScope = {
+      mode: 'all',
+      includeElements: [document.body],
+      excludeElements: [document.querySelector('#b')!],
+      status: 'ok',
+      source: 'all',
+    }
 
     renderer.start(firstScope)
     await waitUntil(() => !!document.querySelector('#a .ct-bilingual-paragraph'))
@@ -169,8 +167,13 @@ describe('renderer translation scope', () => {
 
     renderer.stop()
     renderer.clearElements()
-    rule = { ...rule, exclude: rule.exclude.filter(entry => entry.id !== asideEntry.id) }
-    const secondScope = resolveScope(rule, document)
+    const secondScope: TranslationScope = {
+      mode: 'all',
+      includeElements: [document.body],
+      excludeElements: [],
+      status: 'ok',
+      source: 'all',
+    }
     renderer.start(secondScope)
     await waitUntil(() => !!document.querySelector('#b .ct-bilingual-paragraph'))
     expect(provider.requested).toContain('Sidebar text')
@@ -226,6 +229,249 @@ describe('renderer translation scope', () => {
 
     expect(document.querySelector('#a .ct-bilingual-paragraph')).toBeNull()
     expect(document.querySelector('#b .ct-bilingual-paragraph')).not.toBeNull()
+  })
+
+  it('translates inside open shadow roots and same-origin iframes', async () => {
+    const host = document.createElement('div')
+    host.id = 'shadow-host'
+    const shadow = host.attachShadow({ mode: 'open' })
+    shadow.innerHTML = '<article id="shadow-article"><p>Shadow paragraph</p></article>'
+    const frame = document.createElement('iframe')
+    frame.id = 'frame'
+    fixture.append(host, frame)
+    frame.contentDocument!.body.innerHTML = '<article id="frame-article"><p>Frame paragraph</p></article>'
+    const provider = new RecordingProvider()
+    renderer = createRenderer(provider)
+    const scope: TranslationScope = {
+      mode: 'custom',
+      includeElements: [
+        shadow.querySelector('#shadow-article')!,
+        frame.contentDocument!.querySelector('#frame-article')!,
+      ],
+      excludeElements: [],
+      status: 'ok',
+      source: 'area',
+    }
+
+    renderer.start(scope)
+    await waitUntil(() => !!shadow.querySelector('.ct-bilingual-paragraph') && !!frame.contentDocument!.querySelector('.ct-bilingual-paragraph'))
+    await wait(80)
+
+    expect(provider.requested).toContain('Shadow paragraph')
+    expect(provider.requested).toContain('Frame paragraph')
+    expect(shadow.querySelector('#ct-page-style')).not.toBeNull()
+    expect(frame.contentDocument!.getElementById('ct-page-style')).not.toBeNull()
+  })
+
+  it('adds area elements incrementally without clearing rule translations', async () => {
+    fixture.innerHTML = '<article id="a"><p>Article text</p></article><aside id="b"><p>Sidebar text</p></aside>'
+    const provider = new RecordingProvider()
+    renderer = createRenderer(provider)
+    const article = document.querySelector('#a') as HTMLElement
+    const aside = document.querySelector('#b') as HTMLElement
+    const ruleScope: TranslationScope = {
+      mode: 'custom',
+      includeElements: [article],
+      excludeElements: [],
+      status: 'ok',
+      source: 'wcs',
+    }
+
+    renderer.start(ruleScope)
+    await waitUntil(() => !!document.querySelector('#a .ct-bilingual-paragraph'))
+    expect(renderer.isElementTranslated(article)).toBe(true)
+    expect(renderer.isElementTranslated(document.querySelector('#a p')!)).toBe(true)
+    expect(renderer.isElementTranslated(aside)).toBe(false)
+
+    renderer.addAreaElement(aside)
+    await waitUntil(() => !!document.querySelector('#b .ct-bilingual-paragraph'))
+    await wait(80)
+
+    expect(provider.requested).toContain('Article text')
+    expect(provider.requested).toContain('Sidebar text')
+    expect(document.querySelector('#a .ct-bilingual-paragraph')).not.toBeNull()
+    expect(document.querySelector('#b .ct-bilingual-paragraph')).not.toBeNull()
+  })
+
+  it('clears only area translations while keeping rule translations', async () => {
+    fixture.innerHTML = '<article id="a"><p>Article text</p></article><aside id="b"><p>Sidebar text</p></aside>'
+    const provider = new RecordingProvider()
+    renderer = createRenderer(provider)
+    const article = document.querySelector('#a') as HTMLElement
+    const aside = document.querySelector('#b') as HTMLElement
+    renderer.start({
+      mode: 'custom',
+      includeElements: [article],
+      excludeElements: [],
+      status: 'ok',
+      source: 'wcs',
+    })
+    await waitUntil(() => !!document.querySelector('#a .ct-bilingual-paragraph'))
+    renderer.addAreaElement(aside)
+    await waitUntil(() => !!document.querySelector('#b .ct-bilingual-paragraph'))
+    expect(renderer.hasAreaTranslations()).toBe(true)
+
+    renderer.clearAreaTranslations()
+    await wait(40)
+
+    expect(renderer.hasAreaTranslations()).toBe(false)
+    expect(document.querySelector('#b .ct-bilingual-paragraph')).toBeNull()
+    expect(document.querySelector('#b').classList.contains('ct-bilingual-container')).toBe(false)
+    expect(document.querySelector('#a .ct-bilingual-paragraph')).not.toBeNull()
+    expect(renderer.isElementTranslated(aside)).toBe(false)
+    expect(renderer.isElementTranslated(article)).toBe(true)
+  })
+
+  it('cleans inline area translations on the inline root without marking the paragraph', async () => {
+    fixture.innerHTML = '<article id="a"><p id="p">Hello <span id="span">World</span></p></article>'
+    const provider = new RecordingProvider()
+    renderer = createRenderer(provider)
+    const span = document.querySelector('#span') as HTMLElement
+    const p = document.querySelector('#p') as HTMLElement
+
+    renderer.start({
+      mode: 'custom',
+      includeElements: [span],
+      excludeElements: [],
+      status: 'ok',
+      source: 'area',
+    })
+    await waitUntil(() => !!span.querySelector(`.${BILINGUAL_PARAGRAPH}`))
+    expect(span.classList.contains(BILINGUAL_CONTAINER)).toBe(true)
+    expect(span.hasAttribute(TRANSLATE_ATTR)).toBe(true)
+    expect(p.classList.contains(BILINGUAL_CONTAINER)).toBe(false)
+    expect(p.hasAttribute(TRANSLATE_ATTR)).toBe(false)
+    expect(renderer.isElementTranslated(span)).toBe(true)
+
+    renderer.removeAreaElementTranslation(span)
+    await wait(30)
+
+    expect(span.querySelector(`.${BILINGUAL_PARAGRAPH}`)).toBeNull()
+    expect(span.classList.contains(BILINGUAL_CONTAINER)).toBe(false)
+    expect(span.hasAttribute(TRANSLATE_ATTR)).toBe(false)
+    expect(p.classList.contains(BILINGUAL_CONTAINER)).toBe(false)
+    expect(renderer.isElementTranslated(span)).toBe(false)
+    expect(renderer.isElementTranslated(p)).toBe(false)
+    expect(renderer.translateContainers).not.toContain(span)
+    expect(renderer.translateElements.filter(el => el.isConnected)).toHaveLength(0)
+  })
+
+  it('translates multiple inline elements in the same paragraph independently', async () => {
+    fixture.innerHTML = '<article id="a"><p id="p"><span id="first">First</span> and <span id="second">Second</span></p></article>'
+    const provider = new RecordingProvider()
+    renderer = createRenderer(provider)
+    const first = document.querySelector('#first') as HTMLElement
+    const second = document.querySelector('#second') as HTMLElement
+    const p = document.querySelector('#p') as HTMLElement
+
+    renderer.start({
+      mode: 'custom',
+      includeElements: [first],
+      excludeElements: [],
+      status: 'ok',
+      source: 'area',
+    })
+    await waitUntil(() => !!first.querySelector(`.${BILINGUAL_PARAGRAPH}`))
+    expect(renderer.isElementTranslated(first)).toBe(true)
+    expect(renderer.isElementTranslated(second)).toBe(false)
+    expect(renderer.addAreaElement(second)).toBe(true)
+    await waitUntil(() => !!second.querySelector(`.${BILINGUAL_PARAGRAPH}`))
+    await wait(60)
+
+    expect(provider.requested).toContain('First')
+    expect(provider.requested).toContain('Second')
+    expect(p.classList.contains(BILINGUAL_CONTAINER)).toBe(false)
+    expect(p.hasAttribute(TRANSLATE_ATTR)).toBe(false)
+
+    renderer.clearAreaTranslations()
+    await wait(30)
+    expect(first.querySelector(`.${BILINGUAL_PARAGRAPH}`)).toBeNull()
+    expect(second.querySelector(`.${BILINGUAL_PARAGRAPH}`)).toBeNull()
+    expect(renderer.isElementTranslated(first)).toBe(false)
+    expect(renderer.isElementTranslated(second)).toBe(false)
+  })
+
+  it('translates multiple block paragraphs inside an inline root link', async () => {
+    fixture.innerHTML = '<a id="card" href="#"><div><p>This is card one</p></div><div><p>This is card two</p></div></a>'
+    const provider = new RecordingProvider()
+    renderer = createRenderer(provider)
+    const card = document.querySelector('#card') as HTMLElement
+
+    renderer.start({
+      mode: 'custom',
+      includeElements: [card],
+      excludeElements: [],
+      status: 'ok',
+      source: 'area',
+    })
+    await waitUntil(() => document.querySelectorAll('#card .ct-bilingual-paragraph').length >= 2)
+    await wait(60)
+
+    expect(provider.requested).toContain('This is card one')
+    expect(provider.requested).toContain('This is card two')
+    renderer.clearAreaTranslations()
+    await wait(30)
+    expect(document.querySelectorAll('#card .ct-bilingual-paragraph')).toHaveLength(0)
+  })
+
+  it('cancels pending dynamic area translations when clearing area', async () => {
+    fixture.innerHTML = '<article id="a"><p>Initial area</p></article>'
+    const provider = new RecordingProvider()
+    let resolvePending!: () => void
+    provider.hooks.set('Dynamic pending', () => new Promise<void>((resolve) => {
+      resolvePending = resolve
+    }))
+    renderer = createRenderer(provider)
+    const a = document.querySelector('#a') as HTMLElement
+    const dynamic = document.createElement('p')
+    dynamic.textContent = 'Dynamic pending'
+
+    renderer.start({
+      mode: 'custom',
+      includeElements: [a],
+      excludeElements: [],
+      status: 'ok',
+      source: 'area',
+    })
+    await waitUntil(() => !!document.querySelector('#a .ct-bilingual-paragraph'))
+    a.appendChild(dynamic)
+    await waitUntil(() => provider.requested.includes('Dynamic pending'), 3500)
+
+    renderer.clearAreaTranslations()
+    resolvePending()
+    await wait(80)
+
+    expect(dynamic.querySelector(`.${BILINGUAL_PARAGRAPH}`)).toBeNull()
+    expect(dynamic.hasAttribute(TRANSLATE_ATTR)).toBe(false)
+  })
+
+  it('translates dynamic additions in every area element after an area-only start', async () => {
+    fixture.innerHTML = '<article id="a"><p>Area A</p></article><aside id="b"><p>Area B</p></aside>'
+    const provider = new RecordingProvider()
+    renderer = createRenderer(provider)
+    const a = document.querySelector('#a') as HTMLElement
+    const b = document.querySelector('#b') as HTMLElement
+
+    renderer.start({
+      mode: 'custom',
+      includeElements: [a],
+      excludeElements: [],
+      status: 'ok',
+      source: 'area',
+    })
+    await waitUntil(() => !!document.querySelector('#a .ct-bilingual-paragraph'))
+    expect(renderer.addAreaElement(b)).toBe(true)
+    expect(renderer.addAreaElement(b)).toBe(false)
+    await waitUntil(() => !!document.querySelector('#b .ct-bilingual-paragraph'))
+
+    const added = document.createElement('p')
+    added.textContent = 'Dynamic B'
+    b.appendChild(added)
+    await waitUntil(() => provider.requested.includes('Dynamic B'), 3500)
+    await wait(60)
+
+    expect(provider.requested).toContain('Dynamic B')
+    expect(added.querySelector(`.${BILINGUAL_PARAGRAPH}`)).not.toBeNull()
   })
 
   it('does not overwrite the stored original HTML when replace mode renders twice', async () => {
