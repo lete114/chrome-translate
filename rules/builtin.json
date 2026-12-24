@@ -4,9 +4,19 @@
     "id": "org.web-content-scope.builtin",
     "version": "1.0.0",
     "title": "Built-in WCS Rules",
-    "description": "Built-in WCS rules for Wikipedia and GitHub"
+    "description": "Built-in WCS rules for GitHub, Wikipedia, Stack Overflow, Hacker News, Reddit, and YouTube"
   },
   "matches": [
+    {
+      "id": "github",
+      "include": [
+        {
+          "protocol": "https",
+          "hostname": "github.com",
+          "pathname": "/*"
+        }
+      ]
+    },
     {
       "id": "wikipedia",
       "include": [
@@ -18,11 +28,58 @@
       ]
     },
     {
-      "id": "github",
+      "id": "stackexchange",
+      "include": [
+        { "protocol": "https", "hostname": "stackoverflow.com", "pathname": "/*" },
+        { "protocol": "https", "hostname": "superuser.com", "pathname": "/*" },
+        { "protocol": "https", "hostname": "askubuntu.com", "pathname": "/*" },
+        { "protocol": "https", "hostname": "serverfault.com", "pathname": "/*" },
+        { "protocol": "https", "hostname": "*.stackexchange.com", "pathname": "/*" }
+      ]
+    },
+    {
+      "id": "hackernews",
       "include": [
         {
           "protocol": "https",
-          "hostname": "github.com",
+          "hostname": "news.ycombinator.com",
+          "pathname": "/*"
+        }
+      ]
+    },
+    {
+      "id": "reddit-post",
+      "include": [
+        { "protocol": "https", "hostname": "www.reddit.com", "pathname": "/r/*/comments/*" },
+        { "protocol": "https", "hostname": "www.reddit.com", "pathname": "/comments/*" }
+      ]
+    },
+    {
+      "id": "reddit-list",
+      "include": [
+        { "protocol": "https", "hostname": "www.reddit.com", "pathname": "/*" }
+      ],
+      "exclude": [
+        { "protocol": "https", "hostname": "www.reddit.com", "pathname": "/r/*/comments/*" },
+        { "protocol": "https", "hostname": "www.reddit.com", "pathname": "/comments/*" }
+      ]
+    },
+    {
+      "id": "reddit-old",
+      "include": [
+        {
+          "protocol": "https",
+          "hostname": "old.reddit.com",
+          "pathname": "/*"
+        }
+      ]
+    },
+    {
+      "id": "youtube",
+      "include": [
+        {
+          "protocol": "https",
+          "hostname": "www.youtube.com",
           "pathname": "/*"
         }
       ]
@@ -30,21 +87,13 @@
   ],
   "rules": [
     {
-      "name": "wikipedia-article-title",
-      "match": "wikipedia",
+      "name": "github-title",
+      "match": "github",
       "semantics": ["document-title"],
       "locators": [
-        { "name": "title-first-heading", "type": "css", "value": "#firstHeading" },
-        { "name": "title-mw-first-heading", "type": "css", "value": "h1.mw-first-heading" }
-      ]
-    },
-    {
-      "name": "wikipedia-article",
-      "match": "wikipedia",
-      "semantics": ["article", "main-content"],
-      "locators": [
-        { "name": "body-parser-output", "type": "css", "value": "#mw-content-text .mw-parser-output" },
-        { "name": "body-content-text", "type": "css", "value": "#mw-content-text" }
+        { "name": "page-header-title", "type": "css", "value": "h1[data-component=\"PH_Title\"]" },
+        { "name": "heading-title", "type": "css", "value": "h1[data-component=\"Heading\"]" },
+        { "name": "gh-header-title", "type": "css", "value": "h1.gh-header-title" }
       ]
     },
     {
@@ -52,19 +101,191 @@
       "match": "github",
       "semantics": ["article", "main-content"],
       "locators": [
-        { "name": "readme-markdown", "type": "css", "value": "article.markdown-body" },
-        { "name": "readme-entry-content", "type": "css", "value": ".markdown-body.entry-content" },
-        { "name": "comment-body", "type": "css", "value": ".comment-body.markdown-body" },
         { "name": "markdown-body", "type": "css", "value": ".markdown-body" }
+      ],
+      "exclude": [
+        { "name": "wiki-sidebar", "type": "css", "value": ".wiki-custom-sidebar" }
       ]
     },
     {
-      "name": "github-title",
+      "name": "github-list-title",
       "match": "github",
+      "semantics": ["heading"],
+      "locators": [
+        {
+          "name": "list-titles",
+          "type": "css",
+          "value": "a[data-testid=\"issue-listitem-title-link\"], a[data-testid=\"listitem-title-link\"], a.discussion-title, a.markdown-title[href*=\"/discussions/\"]"
+        }
+      ]
+    },
+    {
+      "name": "wikipedia-title",
+      "match": "wikipedia",
       "semantics": ["document-title"],
       "locators": [
-        { "name": "issue-pr-title", "type": "css", "value": "h1[data-component=\"Heading\"]" },
-        { "name": "readme-title", "type": "css", "value": "article.markdown-body h1" }
+        { "name": "first-heading", "type": "css", "value": "h1#firstHeading, h1.mw-first-heading" }
+      ]
+    },
+    {
+      "name": "wikipedia-content",
+      "match": "wikipedia",
+      "semantics": ["article", "main-content"],
+      "locators": [
+        { "name": "mw-content-text", "type": "css", "value": "#mw-content-text" },
+        { "name": "body-content", "type": "css", "value": "#bodyContent" }
+      ],
+      "exclude": [
+        { "name": "edit-and-toc", "type": "css", "value": ".mw-editsection, #toc, .toc" },
+        { "name": "cite-backlinks", "type": "css", "value": ".mw-cite-backlink" },
+        { "name": "navigation-boxes", "type": "css", "value": ".navbox, .vertical-navbox, .sistersitebox" },
+        { "name": "math-and-chem", "type": "css", "value": ".mwe-math-element, math, [role=\"math\"], .chemf, .nowrap" }
+      ]
+    },
+    {
+      "name": "stackexchange-title",
+      "match": "stackexchange",
+      "semantics": ["document-title"],
+      "locators": [
+        {
+          "name": "question-title",
+          "type": "css",
+          "value": "#question-header h1, h1[itemprop=\"name\"]"
+        }
+      ]
+    },
+    {
+      "name": "stackexchange-content",
+      "match": "stackexchange",
+      "semantics": ["article", "main-content"],
+      "locators": [
+        {
+          "name": "post-bodies-and-comments",
+          "type": "css",
+          "value": ".s-prose.js-post-body, .post-text, .comment-copy"
+        }
+      ],
+      "exclude": [
+        { "name": "post-ui", "type": "css", "value": ".post-taglist, .js-post-menu, .comment-user, .comment-date, .share" }
+      ]
+    },
+    {
+      "name": "hackernews-title",
+      "match": "hackernews",
+      "semantics": ["document-title"],
+      "locators": [
+        { "name": "item-title", "type": "css", "value": ".fatitem .titleline > a, .fatitem .storylink" }
+      ]
+    },
+    {
+      "name": "hackernews-list-title",
+      "match": "hackernews",
+      "semantics": ["heading"],
+      "locators": [
+        { "name": "story-titles", "type": "css", "value": ".titleline > a, a.storylink, a.hn-story-title" }
+      ]
+    },
+    {
+      "name": "hackernews-content",
+      "match": "hackernews",
+      "semantics": ["article", "main-content"],
+      "locators": [
+        { "name": "top-and-comment-text", "type": "css", "value": ".toptext:not(:empty), .commtext" }
+      ]
+    },
+    {
+      "name": "reddit-post-title",
+      "match": "reddit-post",
+      "semantics": ["document-title"],
+      "locators": [
+        { "name": "post-title", "type": "css", "value": "h1[slot=\"title\"], [data-testid=\"post-title-text\"]" }
+      ]
+    },
+    {
+      "name": "reddit-post-content",
+      "match": "reddit-post",
+      "semantics": ["article", "main-content"],
+      "locators": [
+        {
+          "name": "post-body-and-comments",
+          "type": "css",
+          "value": "[slot=\"text-body\"], [slot=\"comment\"].md, .md[slot=\"comment\"], .RichTextJSON-root"
+        }
+      ],
+      "exclude": [
+        {
+          "name": "comment-ui",
+          "type": "css",
+          "value": "[slot=\"commentMeta\"], shreddit-comment-action-row, faceplate-hovercard, .comment-user, .comment-date"
+        }
+      ]
+    },
+    {
+      "name": "reddit-list-title",
+      "match": "reddit-list",
+      "semantics": ["heading"],
+      "locators": [
+        {
+          "name": "post-titles",
+          "type": "css",
+          "value": "a[slot=\"title\"], [data-testid=\"post-title\"], [data-testid=\"post-title-text\"]"
+        }
+      ]
+    },
+    {
+      "name": "reddit-old-title",
+      "match": "reddit-old",
+      "semantics": ["document-title"],
+      "locators": [
+        { "name": "title", "type": "css", "value": "a.title, p.title > a" }
+      ]
+    },
+    {
+      "name": "reddit-old-content",
+      "match": "reddit-old",
+      "semantics": ["article", "main-content"],
+      "locators": [
+        { "name": "markdown-content", "type": "css", "value": ".usertext-body .md, [role=\"main\"] .md-container" }
+      ],
+      "exclude": [
+        { "name": "comment-ui", "type": "css", "value": ".comhead, .tagline, .buttons" }
+      ]
+    },
+    {
+      "name": "youtube-title",
+      "match": "youtube",
+      "semantics": ["document-title"],
+      "locators": [
+        { "name": "watch-video-title", "type": "css", "value": "ytd-watch-metadata h1 yt-formatted-string" },
+        { "name": "title-heading", "type": "css", "value": "#title h1 yt-formatted-string" },
+        { "name": "legacy-video-title", "type": "css", "value": "ytd-video-primary-info-renderer h1 yt-formatted-string" }
+      ]
+    },
+    {
+      "name": "youtube-content",
+      "match": "youtube",
+      "semantics": ["article", "main-content"],
+      "locators": [
+        {
+          "name": "description-and-comments",
+          "type": "css",
+          "value": "#description-inline-expander, yt-attributed-string[slot=\"content\"], yt-formatted-string#content-text, ytd-comment-renderer #content-text"
+        }
+      ],
+      "exclude": [
+        { "name": "player-ui", "type": "css", "value": "button, tp-yt-paper-button, [role=\"button\"], ytd-comment-action-buttons-renderer" }
+      ]
+    },
+    {
+      "name": "youtube-list-title",
+      "match": "youtube",
+      "semantics": ["heading"],
+      "locators": [
+        {
+          "name": "video-list-titles",
+          "type": "css",
+          "value": ".ytLockupMetadataViewModelTitle, yt-formatted-string#video-title, a#video-title-link"
+        }
       ]
     }
   ]

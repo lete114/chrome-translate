@@ -1,5 +1,6 @@
 import type { RuleList } from '@web-content-scope/core'
 import type { AppController } from '../../src/ui/controller'
+import { evaluatePage, validateRuleList } from '@web-content-scope/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import builtinRuleList from '../../rules/builtin.json'
 import { upsertWcsSubscription } from '../../src/core/wcs/store'
@@ -247,9 +248,261 @@ describe('translation scope WCS integration', () => {
     expect(mounted.controller.state.wcsRules.error).toContain('fetch-failed')
   })
 
+  it('keeps the built-in rule list at version 1.0.0 and registers all site rules', () => {
+    const validation = validateRuleList(builtinRuleList as RuleList)
+    expect(validation.valid).toBe(true)
+    expect(builtinRuleList.meta.version).toBe('1.0.0')
+    expect(builtinRuleList.matches.map(match => match.id)).toEqual([
+      'github',
+      'wikipedia',
+      'stackexchange',
+      'hackernews',
+      'reddit-post',
+      'reddit-list',
+      'reddit-old',
+      'youtube',
+    ])
+    const matchIds = new Set(builtinRuleList.matches.map(match => match.id))
+    expect(builtinRuleList.rules.every(rule => matchIds.has(rule.match))).toBe(true)
+  })
+
+  it('falls back to whole-page scope for sites without built-in rules', () => {
+    document.body.innerHTML = '<main><h1>Example title</h1><p>Example body</p></main>'
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://example.com/article',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('all')
+    expect(resolution.mode).toBe('all')
+    expect(resolution.includeElements).toEqual([document.body])
+  })
+
+  it('resolves built-in Wikipedia title and content with UI/formula exclusions', () => {
+    document.body.innerHTML = `
+      <h1 id="firstHeading" class="firstHeading mw-first-heading">Web browser</h1>
+      <div id="bodyContent">
+        <div id="mw-content-text">
+          <p>Article body</p>
+          <span class="mw-editsection">[edit]</span>
+          <span class="mw-cite-backlink">^</span>
+          <div class="navbox">Navigation box</div>
+          <span class="mwe-math-element">x + y</span>
+          <span class="chemf">H2O</span>
+        </div>
+      </div>
+    `
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://en.wikipedia.org/wiki/Web_browser',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('wcs')
+    expect(resolution.wcs?.matchId).toBe('wikipedia')
+    expect(resolution.includeElements).toEqual([
+      document.querySelector('#firstHeading'),
+      document.querySelector('#mw-content-text'),
+    ])
+    expect(resolution.excludeElements).toEqual(expect.arrayContaining([
+      document.querySelector('.mw-editsection'),
+      document.querySelector('.mw-cite-backlink'),
+      document.querySelector('.navbox'),
+      document.querySelector('.mwe-math-element'),
+      document.querySelector('.chemf'),
+    ]))
+  })
+
+  it('resolves Stack Overflow title, post bodies, and comments without UI metadata', () => {
+    document.body.innerHTML = `
+      <div id="question-header"><h1 class="question-header-title">Question title</h1></div>
+      <div class="votecell">27550</div>
+      <div class="post-taglist">java</div>
+      <div id="question"><div class="s-prose js-post-body"><p>Question body</p></div></div>
+      <div class="answer"><div class="s-prose js-post-body"><p>Answer body</p></div></div>
+      <div class="comments">
+        <span class="comment-copy">Comment text</span>
+        <a class="comment-user">User</a>
+        <span class="comment-date">Commented today</span>
+      </div>
+      <div class="js-post-menu">Share</div>
+    `
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://stackoverflow.com/questions/1/example',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('wcs')
+    expect(resolution.wcs?.matchId).toBe('stackexchange')
+    expect(resolution.includeElements).toEqual([
+      document.querySelector('#question-header h1'),
+      document.querySelector('#question .js-post-body'),
+      document.querySelector('.answer .js-post-body'),
+      document.querySelector('.comment-copy'),
+    ])
+    expect(resolution.includeElements).not.toContain(document.querySelector('.comment-user'))
+    expect(resolution.includeElements).not.toContain(document.querySelector('.comment-date'))
+    expect(resolution.includeElements).not.toContain(document.querySelector('.votecell'))
+    expect(resolution.includeElements).not.toContain(document.querySelector('.post-taglist'))
+  })
+
+  it('resolves Hacker News item titles, self text, and comments without metadata', () => {
+    document.body.innerHTML = `
+      <table class="fatitem">
+        <tr><td><span class="titleline"><a href="https://example.com">Story title</a></span></td></tr>
+      </table>
+      <div class="toptext"><p>Ask HN body</p></div>
+      <div class="comment">
+        <span class="comhead">user on Oct 9</span>
+        <div class="commtext c00">Comment body</div>
+        <div class="reply">reply</div>
+      </div>
+    `
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://news.ycombinator.com/item?id=51032133',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('wcs')
+    expect(resolution.wcs?.matchId).toBe('hackernews')
+    expect(resolution.includeElements).toEqual([
+      document.querySelector('.fatitem .titleline > a'),
+      document.querySelector('.toptext'),
+      document.querySelector('.commtext'),
+    ])
+    expect(resolution.includeElements).not.toContain(document.querySelector('.comhead'))
+    expect(resolution.includeElements).not.toContain(document.querySelector('.reply'))
+  })
+
+  it('resolves Hacker News list story titles without page metadata', () => {
+    document.body.innerHTML = `
+      <table>
+        <tr class="athing"><td><span class="titleline"><a href="https://a.example">First story</a></span></td></tr>
+        <tr class="athing"><td><span class="titleline"><a href="https://b.example">Second story</a></span></td></tr>
+      </table>
+      <span class="subtext">313 comments</span>
+    `
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://news.ycombinator.com/',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('wcs')
+    expect(resolution.wcs?.matchId).toBe('hackernews')
+    expect(resolution.includeElements).toEqual([
+      document.querySelectorAll('.titleline > a')[0],
+      document.querySelectorAll('.titleline > a')[1],
+    ])
+    expect(resolution.includeElements).not.toContain(document.querySelector('.subtext'))
+  })
+
+  it('resolves new Reddit post title, body, and comments while leaving UI metadata out', () => {
+    document.body.innerHTML = `
+      <h1 slot="title" id="post-title-t3_1ys2dta">Reddit post title</h1>
+      <div slot="text-body"><div class="md"><p>Post body</p></div></div>
+      <shreddit-comment>
+        <div class="md" slot="comment"><p>Comment body</p></div>
+        <span slot="commentMeta">user</span>
+        <shreddit-comment-action-row>actions</shreddit-comment-action-row>
+      </shreddit-comment>
+      <a slot="title" href="https://www.reddit.com/r/programming/comments/1yscqgx/">Recommended post</a>
+    `
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://www.reddit.com/r/AskReddit/comments/1ys2dta/example/',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('wcs')
+    expect(resolution.wcs?.matchId).toBe('reddit-post')
+    expect(resolution.includeElements).toEqual([
+      document.querySelector('h1[slot="title"]'),
+      document.querySelector('[slot="text-body"]'),
+      document.querySelector('.md[slot="comment"]'),
+    ])
+    expect(resolution.includeElements).not.toContain(document.querySelector('a[slot="title"]'))
+    expect(resolution.includeElements).not.toContain(document.querySelector('[slot="commentMeta"]'))
+  })
+
+  it('resolves Reddit list titles and old Reddit content', () => {
+    document.body.innerHTML = `
+      <h1>r/programming</h1>
+      <a slot="title" href="https://www.reddit.com/r/programming/comments/1yscqgx/">History of lambda syntax</a>
+      <shreddit-post-id>1yscqgx</shreddit-post-id>
+    `
+    const listResolution = resolveTranslationScope({
+      document,
+      url: 'https://www.reddit.com/r/programming/',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(listResolution.source).toBe('wcs')
+    expect(listResolution.wcs?.matchId).toBe('reddit-list')
+    expect(listResolution.includeElements).toEqual([document.querySelector('a[slot="title"]')])
+
+    document.body.innerHTML = `
+      <p class="title"><a class="title may-blank" href="https://example.com">Old Reddit title</a></p>
+      <div class="usertext-body"><div class="md"><p>Old Reddit comment</p></div></div>
+      <span class="comhead">user</span>
+    `
+    const oldResolution = resolveTranslationScope({
+      document,
+      url: 'https://old.reddit.com/r/programming/comments/1yscqgx/history_of_lambda_syntax/',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(oldResolution.source).toBe('wcs')
+    expect(oldResolution.wcs?.matchId).toBe('reddit-old')
+    expect(oldResolution.includeElements).toEqual([
+      document.querySelector('a.title'),
+      document.querySelector('.usertext-body .md'),
+    ])
+  })
+
+  it('resolves YouTube title, description, comments, and related titles without player UI', () => {
+    document.body.innerHTML = `
+      <ytd-watch-metadata>
+        <h1 class="style-scope ytd-watch-metadata"><yt-formatted-string>Video title</yt-formatted-string></h1>
+        <div id="description-inline-expander">
+          <span>The official video description</span>
+          <button>Show more</button>
+        </div>
+      </ytd-watch-metadata>
+      <div id="comments">
+        <ytd-comment-view-model>
+          <yt-attributed-string slot="content">Comment text</yt-attributed-string>
+        </ytd-comment-view-model>
+      </div>
+      <div class="ytLockupMetadataViewModelTitle">Related video title</div>
+      <div id="metadata-line">1M views</div>
+      <ytd-comment-action-buttons-renderer>Like</ytd-comment-action-buttons-renderer>
+    `
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('wcs')
+    expect(resolution.wcs?.matchId).toBe('youtube')
+    expect(resolution.includeElements).toEqual([
+      document.querySelector('ytd-watch-metadata h1 yt-formatted-string'),
+      document.querySelector('#description-inline-expander'),
+      document.querySelector('yt-attributed-string[slot="content"]'),
+      document.querySelector('.ytLockupMetadataViewModelTitle'),
+    ])
+    expect(resolution.excludeElements).toContain(document.querySelector('#description-inline-expander button'))
+    expect(resolution.includeElements).not.toContain(document.querySelector('#metadata-line'))
+    expect(resolution.includeElements).not.toContain(document.querySelector('ytd-comment-action-buttons-renderer'))
+  })
+
   it('resolves built-in GitHub README rule', () => {
     document.body.innerHTML = `
-      <article class="markdown-body">
+      <article class="markdown-body entry-content">
         <h1>Chrome Translate</h1>
         <p>Hello GitHub</p>
       </article>
@@ -262,26 +515,128 @@ describe('translation scope WCS integration', () => {
 
     expect(resolution.source).toBe('wcs')
     expect(resolution.wcs?.matchId).toBe('github')
-    expect(resolution.includeElements).toContain(document.querySelector('article.markdown-body'))
+    expect(resolution.includeElements).toEqual([document.querySelector('article.markdown-body')])
   })
 
-  it('resolves built-in GitHub issue title and discussion body rules', () => {
+  it('resolves all GitHub markdown containers when article and comment bodies coexist', () => {
     document.body.innerHTML = `
-      <h1 data-component="Heading"><span>Run each test in its own iframe</span></h1>
-      <div class="comment-body markdown-body"><p>Issue body</p></div>
+      <article class="markdown-body"><p>Issue body</p></article>
+      <div class="markdown-body"><p>Issue comment</p></div>
     `
     const resolution = resolveTranslationScope({
       document,
-      url: 'https://github.com/facebook/react/issues/1',
+      url: 'https://github.com/facebook/react/issues/1000',
       wcsRuleLists: [builtinRuleList as RuleList],
     })
 
     expect(resolution.source).toBe('wcs')
-    expect(resolution.wcs?.matchId).toBe('github')
-    expect(resolution.includeElements).toHaveLength(2)
-    expect(resolution.includeElements).toEqual(expect.arrayContaining([
+    expect(resolution.includeElements).toEqual([
+      document.querySelector('article.markdown-body'),
+      document.querySelector('div.markdown-body'),
+    ])
+  })
+
+  it('resolves new GitHub issue titles and markdown bodies without using body headings as titles', () => {
+    document.body.innerHTML = `
+      <h1 data-component="PH_Title"><span>Issue title</span></h1>
+      <div class="markdown-body"><p>Issue body</p></div>
+    `
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://github.com/facebook/react/issues/1000',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('wcs')
+    expect(resolution.includeElements).toEqual([
+      document.querySelector('h1[data-component="PH_Title"]'),
+      document.querySelector('.markdown-body'),
+    ])
+
+    document.body.innerHTML = `
+      <article class="markdown-body"><h1>Body heading</h1><p>Body text</p></article>
+    `
+    const evaluation = evaluatePage(builtinRuleList as RuleList, {
+      url: 'https://github.com/facebook/react/issues/1000',
+      document,
+    })
+    const titleResult = evaluation.results.find(result => result.name === 'github-title')
+    expect(titleResult?.status).toBe('not-found')
+  })
+
+  it('resolves GitHub pull request titles and comments', () => {
+    document.body.innerHTML = `
+      <h1 data-component="Heading"><span>Pull request title</span></h1>
+      <div class="comment-body markdown-body"><p>Review comment</p></div>
+    `
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://github.com/react/react/pull/1',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('wcs')
+    expect(resolution.includeElements).toEqual([
       document.querySelector('h1[data-component="Heading"]'),
-      document.querySelector('.comment-body.markdown-body'),
-    ]))
+      document.querySelector('.markdown-body'),
+    ])
+  })
+
+  it('resolves GitHub discussion titles and markdown bodies', () => {
+    document.body.innerHTML = `
+      <h1 class="gh-header-title"><span>Discussion title</span></h1>
+      <div class="markdown-body"><p>Discussion post</p></div>
+    `
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://github.com/orgs/community/discussions/1',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('wcs')
+    expect(resolution.includeElements).toEqual([
+      document.querySelector('h1.gh-header-title'),
+      document.querySelector('.markdown-body'),
+    ])
+  })
+
+  it('resolves GitHub wiki content and excludes its custom sidebar', () => {
+    document.body.innerHTML = `
+      <h1 class="gh-header-title">Home</h1>
+      <div class="markdown-body"><p>Wiki content</p></div>
+      <div class="Box-body markdown-body wiki-custom-sidebar"><p>Wiki navigation</p></div>
+    `
+    const sidebar = document.querySelector('.wiki-custom-sidebar')
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://github.com/microsoft/vscode/wiki',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('wcs')
+    expect(resolution.includeElements).toEqual([
+      document.querySelector('h1.gh-header-title'),
+      document.querySelector('.markdown-body:not(.wiki-custom-sidebar)'),
+    ])
+    expect(resolution.includeElements).not.toContain(sidebar)
+    expect(resolution.excludeElements).toContain(sidebar)
+  })
+
+  it('resolves GitHub issue, pull request, and discussion list titles', () => {
+    document.body.innerHTML = `
+      <h3><a data-testid="issue-listitem-title-link" href="/react/react/issues/1">Issue list title</a></h3>
+      <h3><a data-testid="listitem-title-link" href="/react/react/pull/2">Pull request list title</a></h3>
+      <h3><a class="discussion-title" href="/orgs/community/discussions/3">Discussion title</a></h3>
+      <h3><a class="markdown-title" href="/orgs/community/discussions/4">Another discussion title</a></h3>
+    `
+    const titles = [...document.querySelectorAll('h3 a')]
+    const resolution = resolveTranslationScope({
+      document,
+      url: 'https://github.com/react/react/issues',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    expect(resolution.source).toBe('wcs')
+    expect(resolution.includeElements).toEqual(titles)
   })
 })

@@ -1,11 +1,13 @@
+import type { RuleList } from '@web-content-scope/core'
 import type { ITranslateOptions, ITranslationProvider } from '../../src/core/translator'
 import type { TranslationScope } from '../../src/core/wcs/translationScope'
 import type { LFUCache } from '../../src/utils/LFUCache'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import builtinRuleList from '../../rules/builtin.json'
 import { Renderer } from '../../src/core/renderer'
 import { TextExtractor } from '../../src/core/textExtractor'
 import { Translator } from '../../src/core/translator'
-import { isElementInScope } from '../../src/core/wcs/translationScope'
+import { isElementInScope, resolveTranslationScope } from '../../src/core/wcs/translationScope'
 import { BILINGUAL_CONTAINER, BILINGUAL_LOADING, BILINGUAL_PARAGRAPH, GENERATED_ATTR, ORIGINAL_ATTR, PAGE_STYLE_ID, TRANSLATE_ATTR } from '../../src/utils/constant'
 
 class RecordingProvider implements ITranslationProvider {
@@ -523,5 +525,32 @@ describe('renderer translation scope', () => {
     )
     expect(nodes.every(node => !node.parent.closest(`[${GENERATED_ATTR}]`))).toBe(true)
     expect(nodes.some(node => node.text.includes('译:'))).toBe(false)
+  })
+
+  it('translates GitHub list title links without translating surrounding list UI', async () => {
+    fixture.innerHTML = `
+      <ul>
+        <li>
+          <h3><a data-testid="issue-listitem-title-link" href="/react/react/issues/1">Issue list title</a></h3>
+          <span class="metadata">opened today</span>
+        </li>
+      </ul>
+    `
+    const provider = new RecordingProvider()
+    renderer = createRenderer(provider)
+    const scope = resolveTranslationScope({
+      document,
+      url: 'https://github.com/react/react/issues',
+      wcsRuleLists: [builtinRuleList as RuleList],
+    })
+
+    renderer.start(scope)
+    await waitUntil(() => !!document.querySelector('a .ct-bilingual-paragraph'))
+    await wait(80)
+
+    expect(provider.requested).toContain('Issue list title')
+    expect(provider.requested).not.toContain('opened today')
+    expect(document.querySelector('a .ct-bilingual-paragraph')).not.toBeNull()
+    expect(document.querySelector('.metadata .ct-bilingual-paragraph')).toBeNull()
   })
 })
