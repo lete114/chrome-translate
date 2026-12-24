@@ -1,6 +1,9 @@
+import type { RuleList } from '@web-content-scope/core'
 import type { DownloadTask } from '../core/downloads'
 import type { ChromeAvailability } from '../core/provider/chrome'
 import type { ITranslateOptions } from '../core/translator'
+import type { WcsSubscriptionEntry } from '../core/wcs/subscription'
+import type { TranslationScope, WcsTranslationScopeInfo } from '../core/wcs/translationScope'
 import type { LFUCache } from '../utils/LFUCache'
 import type { LogEntry } from '../utils/logger'
 import type { BilingualStyle, Config, ThemeMode } from './config'
@@ -11,14 +14,30 @@ import { LANGUAGE_PACK_CODES } from '../core/languagePacks'
 import { ChromeTranslator } from '../core/provider/chrome'
 import { OpenAITranslator } from '../core/provider/openai'
 import { normalizeLanguageTag } from '../core/translator'
+import { isBuiltinSubscriptionEntry, loadWcsRuleLists, loadWcsStore, removeWcsSubscription as removeWcsSubscriptionFromStore, setWcsSubscriptionEnabled as setWcsSubscriptionEnabledInStore, setWcsSubscriptionMeta, upsertWcsSubscription } from '../core/wcs/store'
+import { createSubscriptionState, fetchSubscription, isAllowedSubscriptionUrl } from '../core/wcs/subscription'
+import { resolveTranslationScope } from '../core/wcs/translationScope'
 import { useTranslate } from '../hooks/useTranslate'
 import { useWatchUrlChange } from '../hooks/useWatchUrlChange'
 import { logger } from '../utils/logger'
 import { clamp, parseCacheKey } from '../utils/public'
+import { AreaPicker } from './areaPicker'
 import { DEFAULT_BILINGUAL_CUSTOM_CSS, DEFAULT_CONFIG, loadConfig, MAX_BILINGUAL_CUSTOM_CSS_LENGTH, saveConfig } from './config'
+import { isTopFrame } from './frame'
 import { resolveLocale, setLocale, t } from './i18n'
 
+function subscriptionFallbackTitle(sourceUrl: string): string {
+  try {
+    return new URL(sourceUrl).hostname
+  }
+  catch {
+    return sourceUrl
+  }
+}
+
 export type SettingsTab = 'translate' | 'general' | 'downloads' | 'cache' | 'logs'
+export type TranslateSubTab = 'basic' | 'bilingual' | 'scope' | 'provider'
+
 export type ModelAvailability = ChromeAvailability | 'unknown'
 export type PackFilter = 'all' | 'downloaded' | 'not_downloaded'
 export type SelectionPhase = 'hidden' | 'button' | 'popover'
@@ -41,8 +60,22 @@ export interface ConfirmState {
   confirmText: string
   cancelText: string
   danger: boolean
+  tone?: 'danger' | 'warning'
+  icon?: 'alert' | 'alertTriangle' | 'trash'
+  extraText?: string
   onConfirm?: () => void
+  onExtra?: () => void
 }
+
+export interface ScopeState {
+  resolved: TranslationScope | null
+  source: 'wcs' | 'all' | 'area' | null
+  wcs?: WcsTranslationScopeInfo
+}
+
+export type ScopeDialogState
+  = | { open: false }
+    | { open: true, sourceUrl?: string }
 
 export interface SelectionState {
   phase: SelectionPhase
@@ -74,10 +107,17 @@ export interface PackAvailabilityState {
   detectorAvailability?: ChromeAvailability
 }
 
+export interface WcsRulesState {
+  loading: boolean
+  error: string
+  subscriptions: WcsSubscriptionEntry[]
+}
+
 export interface AppState {
   config: Config
   uiLocale: UiLocale
   activeTab: SettingsTab
+  translateSubTab: TranslateSubTab
   settingsOpen: boolean
   cacheSearch: string
   cacheSort: 'freq' | 'recent'
@@ -87,9 +127,9 @@ export interface AppState {
   edit: EditState
   confirm: ConfirmState
   toast: { visible: boolean, message: string }
-  ball: { busy: boolean, translated: boolean, disabled: boolean, downloading: boolean, downloadPercent: number }
+  ball: { busy: boolean, translated: boolean, disabled: boolean, downloading: boolean, downloadPercent: number, translationSource: 'wcs' | 'all' | 'area' | null }
   selection: SelectionState
-  models: { list: string[], loading: boolean, error: string }
+  models: { list: string[], loading: boolean, error: string, custom?: boolean }
   apiKeyVisible: boolean
   cacheVersion: number
   logVersion: number
@@ -97,12 +137,21 @@ export interface AppState {
   downloads: DownloadTask[]
   modelStatus: ModelStatus
   packAvailability: PackAvailabilityState
+  scope: ScopeState
+  wcsRules: WcsRulesState
+  scopeDialog: ScopeDialogState
+  areaMode: boolean
 }
 
 export class AppController {
   readonly state: AppState
   private openaiProvider = new OpenAITranslator()
   private renderer?: Awaited<ReturnType<typeof useTranslate>>
+  private areaPicker?: AreaPicker
+  private areaUndoStack: Element[] = []
+  private areaRedoStack: Element[] = []
+  private areaSession = 0
+  private modelsRequestId = 0
   private listeners = new Set<() => void>()
   private toastTimer?: ReturnType<typeof setTimeout>
   private selectionTimer?: ReturnType<typeof setTimeout>
@@ -115,17 +164,24 @@ export class AppController {
   private lastDownloadSignature = ''
   private modelStatusRequestId = 0
   private packStatusRequestId = 0
+  private wcsRuleLists?: RuleList[]
+  private wcsRefreshPromise?: Promise<void>
+  private wcsAutoRefreshTimer?: ReturnType<typeof setInterval>
+  private wcsAutoRefreshing = false
 
-  constructor(options: { config?: Config, host?: HTMLElement } = {}) {
+  constructor(options: { config?: Config, host?: HTMLElement, wcsRuleLists?: RuleList[] } = {}) {
     const config = options.config ?? loadConfig()
     this.host = options.host
+    this.wcsRuleLists = options.wcsRuleLists
     const initialDownloads = downloadManager.getTasks()
     const activeDownloads = initialDownloads.filter(task => task.status === 'downloading')
     this.lastDownloadSignature = initialDownloads.map(task => `${task.id}:${task.status}`).join('|')
+    const wcsStore = loadWcsStore()
     this.state = {
       config,
       uiLocale: config.uiLocale,
       activeTab: 'translate',
+      translateSubTab: 'basic',
       settingsOpen: false,
       cacheSearch: '',
       cacheSort: 'freq',
@@ -133,7 +189,7 @@ export class AppController {
       packFilter: 'all',
       logFilter: 'ALL',
       edit: { open: false, key: '', from: '', to: '', text: '', value: '', freq: 0 },
-      confirm: { open: false, title: '', message: '', confirmText: '', cancelText: '', danger: false },
+      confirm: { open: false, title: '', message: '', confirmText: '', cancelText: '', danger: false, extraText: '', onExtra: undefined },
       toast: { visible: false, message: '' },
       ball: {
         busy: false,
@@ -141,6 +197,7 @@ export class AppController {
         disabled: false,
         downloading: activeDownloads.length > 0,
         downloadPercent: activeDownloads.length > 0 ? Math.max(...activeDownloads.map(task => task.percent)) : 0,
+        translationSource: null,
       },
       selection: {
         phase: 'hidden',
@@ -171,12 +228,29 @@ export class AppController {
         checked: false,
         byLang: {},
       },
+      scope: {
+        resolved: null,
+        source: null,
+      },
+      wcsRules: {
+        loading: false,
+        error: '',
+        subscriptions: wcsStore.subscriptions,
+      },
+      scopeDialog: { open: false },
+      areaMode: false,
     }
     setLocale(config.uiLocale)
     this.openaiProvider.updateConfig(config.openai)
     this.bindDocumentEvents()
     this.unsubscribeDownloads = downloadManager.subscribe(() => this.onDownloadsChange())
     void this.initTranslate()
+    if (!options.wcsRuleLists) {
+      void this.refreshWcsRules()
+    }
+    this.wcsAutoRefreshTimer = setInterval(() => {
+      void this.checkWcsAutoRefresh()
+    }, 60_000)
   }
 
   subscribe(listener: () => void): () => void {
@@ -243,6 +317,9 @@ export class AppController {
         return
       }
       this.detectedFrom = null
+      if (this.state.areaMode) {
+        this.exitAreaMode(false)
+      }
       if (!this.state.ball.translated) {
         return
       }
@@ -254,7 +331,7 @@ export class AppController {
           }
         }
         ctrl.instance.clearElements()
-        ctrl.start()
+        this.startPageTranslation()
         this.state.ball.busy = ctrl.isBusy()
         this.notify()
       })()
@@ -306,6 +383,8 @@ export class AppController {
 
   destroy(): void {
     this.destroyed = true
+    this.areaPicker?.stop()
+    this.areaPicker = undefined
     this.unsubscribeDownloads?.()
     document.removeEventListener('mousedown', this.onDocumentMouseDown)
     document.removeEventListener('mouseup', this.onDocumentMouseUp)
@@ -314,6 +393,10 @@ export class AppController {
     window.removeEventListener('resize', this.onViewportChange)
     clearTimeout(this.toastTimer)
     clearTimeout(this.selectionTimer)
+    if (this.wcsAutoRefreshTimer) {
+      clearInterval(this.wcsAutoRefreshTimer)
+      this.wcsAutoRefreshTimer = undefined
+    }
     this.cleanupUrlWatch?.()
     this.listeners.clear()
   }
@@ -429,6 +512,8 @@ export class AppController {
       ctrl.instance.clearElements()
       this.state.ball.translated = false
       this.state.ball.busy = false
+      this.state.ball.translationSource = null
+      this.exitAreaMode(false)
       this.showToast(t('toast_restored'))
       logger.info('Translate stopped (toggle off)')
       this.notify()
@@ -451,6 +536,10 @@ export class AppController {
         return
       }
     }
+    if (!this.validateOpenAIConfig()) {
+      return
+    }
+    this.exitAreaMode(false)
     this.startPageTranslation()
   }
 
@@ -479,16 +568,238 @@ export class AppController {
     }
   }
 
+  private currentWcsRuleLists(): RuleList[] {
+    return this.wcsRuleLists ?? loadWcsRuleLists()
+  }
+
   private startPageTranslation(): void {
     const ctrl = this.renderer
     if (!ctrl) {
       return
     }
-    ctrl.start()
+    this.refreshScopeState(true)
+    const resolved = this.state.scope.resolved
+    if (!resolved) {
+      return
+    }
+    if (resolved.status === 'partial') {
+      this.showToast(t('scope_partial'))
+    }
+    ctrl.start(resolved)
     this.state.ball.translated = true
     this.state.ball.busy = ctrl.isBusy()
+    this.state.ball.translationSource = resolved.source === 'wcs' ? 'wcs' : 'all'
     logger.info(`Translate started (${ctrl.instance.language.from}→${ctrl.instance.language.to})`)
     this.notify()
+  }
+
+  refreshScopeState(resolve = true): void {
+    if (resolve) {
+      const resolved = resolveTranslationScope({
+        url: location.href,
+        document,
+        wcsRuleLists: this.currentWcsRuleLists(),
+      })
+      this.state.scope.resolved = resolved
+      this.state.scope.source = resolved.source
+      this.state.scope.wcs = resolved.wcs
+    }
+    else {
+      this.state.scope.resolved = null
+      this.state.scope.source = null
+      this.state.scope.wcs = undefined
+    }
+    this.notify()
+  }
+
+  toggleAreaMode(): void {
+    if (this.state.areaMode) {
+      this.exitAreaMode(true)
+      return
+    }
+    this.enterAreaMode()
+  }
+
+  enterAreaMode(): void {
+    if (!isTopFrame()) {
+      this.showToast(t('scope_top_only'))
+      return
+    }
+    if (this.state.ball.translated && this.state.ball.translationSource === 'all') {
+      this.showToast(t('area_mode_full_page'))
+      return
+    }
+    if (this.areaPicker?.isActive) {
+      return
+    }
+    this.state.settingsOpen = false
+    this.state.edit = { ...this.state.edit, open: false }
+    this.state.selection.phase = 'hidden'
+    clearTimeout(this.selectionTimer)
+    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined, onExtra: undefined }
+    this.state.areaMode = true
+    this.areaSession++
+    this.areaUndoStack = []
+    this.areaRedoStack = []
+    this.areaPicker = new AreaPicker({
+      theme: this.state.config.theme,
+      isTranslated: element => this.renderer?.instance.isElementTranslated(element) ?? false,
+      canPrev: () => this.areaUndoStack.length > 0,
+      canNext: () => this.areaRedoStack.length > 0,
+      canClearArea: () => this.renderer?.instance.hasAreaTranslations() ?? false,
+      onPick: (element) => {
+        void this.translateAreaElement(element)
+      },
+      onPrev: () => {
+        this.undoAreaTranslation()
+      },
+      onNext: () => {
+        void this.redoAreaTranslation()
+      },
+      onClearArea: () => {
+        this.clearAreaTranslations()
+      },
+      onExit: () => {
+        this.areaPicker = undefined
+        this.areaUndoStack = []
+        this.areaRedoStack = []
+        if (this.state.areaMode) {
+          this.areaSession++
+          this.state.areaMode = false
+        }
+        this.notify()
+      },
+    })
+    this.areaPicker.start()
+    logger.info('Area translation mode started')
+    this.notify()
+  }
+
+  exitAreaMode(notify = true): void {
+    this.areaPicker?.stop()
+    this.areaPicker = undefined
+    this.areaUndoStack = []
+    this.areaRedoStack = []
+    if (this.state.areaMode) {
+      this.areaSession++
+      this.state.areaMode = false
+    }
+    if (notify) {
+      this.notify()
+    }
+  }
+
+  private async translateAreaElement(element: Element, options: { fromHistory?: boolean } = {}): Promise<boolean> {
+    if (this.state.ball.disabled) {
+      this.showToast(t('toast_disabled'))
+      return false
+    }
+    const ctrl = this.renderer
+    if (!ctrl) {
+      return false
+    }
+    const session = this.areaSession
+    if (!this.validateOpenAIConfig()) {
+      return false
+    }
+    if (this.state.config.provider === 'chrome') {
+      const ready = await this.ensureModelForTranslation()
+      if (!ready) {
+        return false
+      }
+    }
+    else if (this.state.config.language.from === 'auto') {
+      const detected = await this.resolvePageLanguage(false)
+      if (!detected) {
+        return false
+      }
+    }
+    if (session !== this.areaSession || !element.isConnected || ctrl.instance.isElementTranslated(element)) {
+      return false
+    }
+    if (ctrl.isTranslating()) {
+      if (!ctrl.instance.addAreaElement(element)) {
+        return false
+      }
+    }
+    else {
+      ctrl.start({
+        mode: 'custom',
+        includeElements: [element],
+        excludeElements: [],
+        status: 'ok',
+        source: 'area',
+      })
+    }
+    if (session !== this.areaSession) {
+      return false
+    }
+    this.state.ball.translated = true
+    this.state.ball.busy = ctrl.isBusy()
+    if (this.state.ball.translationSource !== 'wcs') {
+      this.state.ball.translationSource = 'area'
+    }
+    if (options.fromHistory) {
+      this.areaUndoStack.push(element)
+    }
+    else {
+      this.areaUndoStack.push(element)
+      this.areaRedoStack = []
+    }
+    this.notify()
+    this.areaPicker?.refresh()
+    return true
+  }
+
+  private undoAreaTranslation(): void {
+    const ctrl = this.renderer
+    if (!ctrl || this.areaUndoStack.length === 0) {
+      return
+    }
+    const element = this.areaUndoStack.pop()!
+    ctrl.instance.removeAreaElementTranslation(element)
+    this.areaRedoStack.push(element)
+    if (!ctrl.instance.hasAreaTranslations() && this.state.ball.translationSource === 'area') {
+      ctrl.stop()
+      this.state.ball.translated = false
+      this.state.ball.busy = false
+      this.state.ball.translationSource = null
+    }
+    this.notify()
+    this.areaPicker?.refresh()
+  }
+
+  private async redoAreaTranslation(): Promise<void> {
+    if (this.areaRedoStack.length === 0) {
+      return
+    }
+    const session = this.areaSession
+    const element = this.areaRedoStack.pop()!
+    const ok = await this.translateAreaElement(element, { fromHistory: true })
+    if (!ok && session === this.areaSession) {
+      if (element.isConnected && !this.renderer?.instance.isElementTranslated(element)) {
+        this.areaRedoStack.push(element)
+      }
+    }
+    this.areaPicker?.refresh()
+  }
+
+  private clearAreaTranslations(): void {
+    const ctrl = this.renderer
+    if (!ctrl) {
+      return
+    }
+    ctrl.instance.clearAreaTranslations()
+    this.areaUndoStack = []
+    this.areaRedoStack = []
+    if (this.state.ball.translationSource === 'area') {
+      ctrl.stop()
+      this.state.ball.translated = false
+      this.state.ball.busy = false
+      this.state.ball.translationSource = null
+    }
+    this.notify()
+    this.areaPicker?.refresh()
   }
 
   private async ensureModelForTranslation(): Promise<boolean> {
@@ -853,13 +1164,10 @@ export class AppController {
     this.state.settingsOpen = true
     this.state.cacheVersion++
     this.state.logVersion++
-    this.notify()
+    this.refreshScopeState(true)
     if (this.state.activeTab === 'downloads') {
       void this.refreshModelStatus()
       void this.refreshPackStatus()
-    }
-    if (this.state.config.provider === 'openai' && this.state.models.list.length === 0) {
-      void this.fetchModels()
     }
   }
 
@@ -881,6 +1189,310 @@ export class AppController {
       void this.refreshModelStatus()
       void this.refreshPackStatus()
     }
+  }
+
+  setTranslateSubTab(tab: TranslateSubTab): void {
+    this.state.translateSubTab = tab
+    this.notify()
+  }
+
+  async refreshWcsRules(): Promise<void> {
+    if (this.wcsRefreshPromise) {
+      return this.wcsRefreshPromise
+    }
+    this.wcsRefreshPromise = this.doRefreshWcsRules().finally(() => {
+      this.wcsRefreshPromise = undefined
+    })
+    return this.wcsRefreshPromise
+  }
+
+  private async doRefreshWcsRules(): Promise<void> {
+    this.state.wcsRules = { ...this.state.wcsRules, loading: true, error: '' }
+    this.notify()
+    const errors: string[] = []
+    const errorsByUrl = new Map<string, string>()
+
+    for (const subscription of [...this.state.wcsRules.subscriptions]) {
+      if (subscription.enabled === false) {
+        continue
+      }
+      const result = await fetchSubscription(subscription.sourceUrl)
+      if (result.ok && result.ruleList && result.sha256) {
+        const state = createSubscriptionState(
+          subscription.sourceUrl,
+          result.ruleList,
+          result.sha256,
+          subscription.enabled,
+          subscription.updateInterval,
+          subscription.name,
+          subscription.builtin,
+        )
+        upsertWcsSubscription(state)
+        this.state.wcsRules = {
+          ...this.state.wcsRules,
+          subscriptions: this.state.wcsRules.subscriptions.map(item =>
+            item.sourceUrl === state.sourceUrl ? state : item,
+          ),
+        }
+      }
+      else {
+        const code = result.diagnostics.map(item => item.code).join(', ') || 'fetch failed'
+        errorsByUrl.set(subscription.sourceUrl, code)
+        errors.push(`${subscription.sourceUrl}: ${code}`)
+      }
+    }
+
+    this.state.wcsRules = {
+      ...this.state.wcsRules,
+      loading: false,
+      error: errors.join('; '),
+      subscriptions: this.state.wcsRules.subscriptions.map((item) => {
+        const error = errorsByUrl.get(item.sourceUrl)
+        if (error) {
+          return { ...item, error }
+        }
+        if (item.error) {
+          const { error: _removed, ...rest } = item
+          return rest
+        }
+        return item
+      }),
+    }
+    this.notify()
+  }
+
+  async checkWcsAutoRefresh(now = Date.now()): Promise<void> {
+    if (this.wcsRefreshPromise || this.wcsAutoRefreshing) {
+      return
+    }
+    const due = this.state.wcsRules.subscriptions.filter((subscription) => {
+      if (subscription.enabled === false) {
+        return false
+      }
+      const interval = subscription.updateInterval ?? 0
+      if (interval <= 0) {
+        return false
+      }
+      return !subscription.updatedAt || now - subscription.updatedAt >= interval * 60_000
+    })
+    if (due.length === 0) {
+      return
+    }
+    this.wcsAutoRefreshing = true
+    try {
+      for (const subscription of due) {
+        await this.refreshWcsSubscription(subscription.sourceUrl)
+      }
+    }
+    finally {
+      this.wcsAutoRefreshing = false
+    }
+  }
+
+  setWcsSubscriptionEnabled(sourceUrl: string, enabled: boolean): void {
+    setWcsSubscriptionEnabledInStore(sourceUrl, enabled)
+    const subscriptions = this.state.wcsRules.subscriptions.map(item =>
+      item.sourceUrl === sourceUrl ? { ...item, enabled } : item,
+    )
+    this.state.wcsRules = { ...this.state.wcsRules, subscriptions }
+    this.notify()
+    if (enabled && !subscriptions.find(item => item.sourceUrl === sourceUrl)?.ruleList) {
+      void this.refreshWcsSubscription(sourceUrl)
+    }
+  }
+
+  setWcsSubscriptionUpdateInterval(sourceUrl: string, minutes: number): void {
+    const interval = Number.isFinite(minutes) && minutes > 0 ? Math.floor(minutes) : 0
+    setWcsSubscriptionMeta(sourceUrl, { updateInterval: interval })
+    const subscriptions = this.state.wcsRules.subscriptions.map((item) => {
+      if (item.sourceUrl !== sourceUrl) {
+        return item
+      }
+      const { updateInterval: _removed, ...rest } = item
+      return interval > 0 ? { ...rest, updateInterval: interval } : rest
+    })
+    this.state.wcsRules = { ...this.state.wcsRules, subscriptions }
+    this.notify()
+    if (interval > 0) {
+      void this.checkWcsAutoRefresh()
+    }
+  }
+
+  async addWcsSubscription(url: string, updateInterval = 0, name = ''): Promise<boolean> {
+    const sourceUrl = url.trim()
+    const interval = Number.isFinite(updateInterval) && updateInterval > 0 ? Math.floor(updateInterval) : 0
+    if (!isAllowedSubscriptionUrl(sourceUrl)) {
+      this.state.wcsRules = { ...this.state.wcsRules, error: 'wcs_error_invalid_url' }
+      this.notify()
+      return false
+    }
+    if (this.state.wcsRules.subscriptions.some(item => item.sourceUrl === sourceUrl)) {
+      this.state.wcsRules = { ...this.state.wcsRules, error: 'wcs_error_duplicate_url' }
+      this.notify()
+      return false
+    }
+    const result = await fetchSubscription(sourceUrl)
+    if (!result.ok || !result.ruleList || !result.sha256) {
+      this.state.wcsRules = {
+        ...this.state.wcsRules,
+        error: result.diagnostics.map(item => item.code).join(', ') || 'fetch failed',
+      }
+      this.notify()
+      return false
+    }
+    const state = createSubscriptionState(sourceUrl, result.ruleList, result.sha256, true, interval, name)
+    upsertWcsSubscription(state)
+    this.state.wcsRules = {
+      ...this.state.wcsRules,
+      subscriptions: [...this.state.wcsRules.subscriptions, state],
+      error: '',
+    }
+    this.notify()
+    return true
+  }
+
+  async saveWcsSubscription(oldUrl: string | null, url: string, updateInterval: number, name = ''): Promise<boolean> {
+    const sourceUrl = url.trim()
+    const interval = Number.isFinite(updateInterval) && updateInterval > 0 ? Math.floor(updateInterval) : 0
+    const trimmedName = name.trim()
+
+    if (!oldUrl) {
+      return this.addWcsSubscription(sourceUrl, interval, trimmedName)
+    }
+    const existing = this.state.wcsRules.subscriptions.find(item => item.sourceUrl === oldUrl)
+    const oldFallback = existing ? subscriptionFallbackTitle(existing.sourceUrl) : undefined
+    const normalizeName = (title?: string, oldTitle?: string, fallback?: string): string => {
+      if (!trimmedName) {
+        return ''
+      }
+      if ((title && trimmedName === title)
+        || (oldTitle && trimmedName === oldTitle)
+        || (fallback && trimmedName === fallback)) {
+        return ''
+      }
+      return trimmedName
+    }
+    if (sourceUrl === oldUrl) {
+      const customName = normalizeName(existing?.ruleList?.meta.title, existing?.ruleList?.meta.title, oldFallback)
+      setWcsSubscriptionMeta(oldUrl, { updateInterval: interval, name: customName })
+      const subscriptions = this.state.wcsRules.subscriptions.map((item) => {
+        if (item.sourceUrl !== oldUrl) {
+          return item
+        }
+        const { updateInterval: _removedInterval, name: _removedName, ...rest } = item
+        return {
+          ...rest,
+          ...(interval > 0 ? { updateInterval: interval } : {}),
+          ...(customName ? { name: customName } : {}),
+        }
+      })
+      this.state.wcsRules = { ...this.state.wcsRules, subscriptions, error: '' }
+      this.notify()
+      if (interval > 0) {
+        void this.checkWcsAutoRefresh()
+      }
+      return true
+    }
+    if (!isAllowedSubscriptionUrl(sourceUrl)) {
+      this.state.wcsRules = { ...this.state.wcsRules, error: 'wcs_error_invalid_url' }
+      this.notify()
+      return false
+    }
+    if (this.state.wcsRules.subscriptions.some(item => item.sourceUrl === sourceUrl)) {
+      this.state.wcsRules = { ...this.state.wcsRules, error: 'wcs_error_duplicate_url' }
+      this.notify()
+      return false
+    }
+    const result = await fetchSubscription(sourceUrl)
+    if (!result.ok || !result.ruleList || !result.sha256) {
+      this.state.wcsRules = {
+        ...this.state.wcsRules,
+        error: result.diagnostics.map(item => item.code).join(', ') || 'fetch failed',
+      }
+      this.notify()
+      return false
+    }
+    const builtin = existing ? isBuiltinSubscriptionEntry(existing) : false
+    const customName = normalizeName(result.ruleList.meta.title, existing?.ruleList?.meta.title, oldFallback)
+    const state = createSubscriptionState(
+      sourceUrl,
+      result.ruleList,
+      result.sha256,
+      existing?.enabled !== false,
+      interval,
+      customName,
+      builtin,
+    )
+    upsertWcsSubscription(state)
+    removeWcsSubscriptionFromStore(oldUrl, true)
+    const subscriptions = this.state.wcsRules.subscriptions.map(item =>
+      item.sourceUrl === oldUrl ? state : item,
+    )
+    this.state.wcsRules = { ...this.state.wcsRules, subscriptions, error: '' }
+    this.notify()
+    return true
+  }
+
+  removeWcsSubscription(sourceUrl: string): void {
+    const existing = this.state.wcsRules.subscriptions.find(item => item.sourceUrl === sourceUrl)
+    if (existing && isBuiltinSubscriptionEntry(existing)) {
+      return
+    }
+    removeWcsSubscriptionFromStore(sourceUrl)
+    const subscriptions = this.state.wcsRules.subscriptions.filter(item => item.sourceUrl !== sourceUrl)
+    this.state.wcsRules = { ...this.state.wcsRules, subscriptions }
+    if (this.state.scopeDialog.open && this.state.scopeDialog.sourceUrl === sourceUrl) {
+      this.state.scopeDialog = { open: false }
+    }
+    this.notify()
+  }
+
+  async refreshWcsSubscription(sourceUrl: string): Promise<void> {
+    this.state.wcsRules = { ...this.state.wcsRules, loading: true, error: '' }
+    this.notify()
+    const existing = this.state.wcsRules.subscriptions.find(item => item.sourceUrl === sourceUrl)
+    const result = await fetchSubscription(sourceUrl)
+    if (result.ok && result.ruleList && result.sha256) {
+      const state = createSubscriptionState(
+        sourceUrl,
+        result.ruleList,
+        result.sha256,
+        existing?.enabled !== false,
+        existing?.updateInterval,
+        existing?.name,
+        existing?.builtin,
+      )
+      upsertWcsSubscription(state)
+      this.state.wcsRules = {
+        ...this.state.wcsRules,
+        subscriptions: this.state.wcsRules.subscriptions.map(item =>
+          item.sourceUrl === sourceUrl ? state : item,
+        ),
+      }
+    }
+    else {
+      const code = result.diagnostics.map(item => item.code).join(', ') || 'fetch failed'
+      this.state.wcsRules = {
+        ...this.state.wcsRules,
+        error: code,
+        subscriptions: this.state.wcsRules.subscriptions.map(item =>
+          item.sourceUrl === sourceUrl ? { ...item, error: code } : item,
+        ),
+      }
+    }
+    this.state.wcsRules = { ...this.state.wcsRules, loading: false }
+    this.notify()
+  }
+
+  openSubscriptionDialog(sourceUrl?: string): void {
+    this.state.wcsRules = { ...this.state.wcsRules, error: '' }
+    this.state.scopeDialog = { open: true, ...(sourceUrl ? { sourceUrl } : {}) }
+    this.notify()
+  }
+
+  closeScopeDialog(): void {
+    this.state.scopeDialog = { open: false }
+    this.notify()
   }
 
   async setLanguage(target: 'from' | 'to', value: string): Promise<void> {
@@ -967,11 +1579,21 @@ export class AppController {
     this.state.config.provider = value
     this.translator?.setProvider(value)
     this.save()
-    if (value === 'openai') {
-      void this.fetchModels()
-    }
     this.notify()
     this.maybeRefreshModelStatus()
+  }
+
+  setModelSelection(value: string): void {
+    if (value === '__custom__') {
+      this.state.models.custom = true
+      this.state.config.openai.model = ''
+      this.openaiProvider.updateConfig(this.state.config.openai)
+      this.save()
+      this.notify()
+      return
+    }
+    this.state.models.custom = false
+    this.setOpenAIField('model', value)
   }
 
   setOpenAIField(field: 'apiKey' | 'baseUrl' | 'model' | 'prompt' | 'temperature' | 'maxTokens', value: string): void {
@@ -995,26 +1617,57 @@ export class AppController {
     this.notify()
   }
 
+  private hasOpenAIConfig(): boolean {
+    return this.state.config.openai.baseUrl.trim().length > 0 && this.state.config.openai.model.trim().length > 0
+  }
+
+  private validateOpenAIConfig(): boolean {
+    if (this.state.config.provider !== 'openai') {
+      return true
+    }
+    if (!this.state.config.openai.baseUrl.trim()) {
+      this.showToast(t('provider_base_url_required'))
+      return false
+    }
+    if (!this.state.config.openai.model.trim()) {
+      this.showToast(t('provider_model_required'))
+      return false
+    }
+    return true
+  }
+
   async fetchModels(): Promise<void> {
     if (this.state.models.loading) {
       return
     }
+    const requestedBaseUrl = this.state.config.openai.baseUrl.trim()
+    if (!requestedBaseUrl) {
+      this.state.models.error = t('provider_base_url_required')
+      this.notify()
+      return
+    }
+    const requestId = ++this.modelsRequestId
     this.state.models.loading = true
     this.state.models.error = ''
     this.notify()
     try {
       const list = await this.openaiProvider.fetchModels()
-      this.state.models.list = list
-      if (list.length > 0 && !list.includes(this.state.config.openai.model)) {
-        this.setOpenAIField('model', list[0])
+      if (requestId !== this.modelsRequestId || this.state.config.openai.baseUrl.trim() !== requestedBaseUrl) {
+        return
       }
+      this.state.models.list = list
     }
     catch (err) {
+      if (requestId !== this.modelsRequestId || this.state.config.openai.baseUrl.trim() !== requestedBaseUrl) {
+        return
+      }
       this.state.models.error = err instanceof Error ? err.message : 'Unknown error'
     }
     finally {
-      this.state.models.loading = false
-      this.notify()
+      if (requestId === this.modelsRequestId) {
+        this.state.models.loading = false
+        this.notify()
+      }
     }
   }
 
@@ -1029,6 +1682,7 @@ export class AppController {
         const defaults = structuredClone(DEFAULT_CONFIG)
         defaults.language.to = defaults.language.to || normalizeLanguageTag(navigator.languages[0]) || 'en'
         this.state.config = defaults
+        this.state.models.custom = false
         saveConfig(defaults)
         this.openaiProvider.updateConfig(defaults.openai)
         this.detectedFrom = null
@@ -1047,6 +1701,7 @@ export class AppController {
         }
         this.state.ball.translated = false
         this.state.ball.busy = false
+        this.state.translateSubTab = 'basic'
         this.state.models = { list: [], loading: false, error: '' }
         this.state.apiKeyVisible = false
         this.state.uiLocale = defaults.uiLocale
@@ -1078,13 +1733,20 @@ export class AppController {
   }
 
   closeConfirm(): void {
-    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined }
+    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined, onExtra: undefined }
     this.notify()
   }
 
   confirmOk(): void {
     const callback = this.state.confirm.onConfirm
-    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined }
+    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined, onExtra: undefined }
+    this.notify()
+    callback?.()
+  }
+
+  confirmExtra(): void {
+    const callback = this.state.confirm.onExtra
+    this.state.confirm = { ...this.state.confirm, open: false, onConfirm: undefined, onExtra: undefined }
     this.notify()
     callback?.()
   }
@@ -1213,6 +1875,12 @@ export class AppController {
     if (!language?.to) {
       selection.loading = false
       selection.error = t('selection_error')
+      this.notify()
+      return
+    }
+    if (this.state.config.provider === 'openai' && !this.hasOpenAIConfig()) {
+      selection.loading = false
+      selection.error = t('provider_config_required')
       this.notify()
       return
     }

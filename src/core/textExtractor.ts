@@ -4,8 +4,9 @@
  * Modified for Chrome Translate.
  */
 import type { TTextFlags } from '../utils/public'
-import { BILINGUAL_PARAGRAPH, DOM_SELECTORS, PREFIX } from '../utils/constant'
+import { BILINGUAL_PARAGRAPH, DOM_SELECTORS, GENERATED_ATTR, PREFIX } from '../utils/constant'
 import { checkStartEndSpaces, hasSignificantText } from '../utils/public'
+import { trustedHTML } from '../utils/trustedHtml'
 
 export interface ITextNodeInfo {
   id: string
@@ -51,12 +52,12 @@ export class TextExtractor {
   /**
    * Extract translatable text nodes
    */
-  extractTextNodes(rootElement = document.body) {
+  extractTextNodes(rootElement = document.body, scopeFilter?: (parent: HTMLElement) => boolean) {
     const textNodes: ITextNodeInfo[] = []
     const excludeSelectors = this.excludeSelectors
 
     // Tree walker with filtering
-    const walker = this.createOptimizedWalker(rootElement, excludeSelectors)
+    const walker = this.createOptimizedWalker(rootElement, excludeSelectors, scopeFilter)
 
     let node = walker.nextNode() as HTMLElement | null
     while (node) {
@@ -103,7 +104,8 @@ export class TextExtractor {
       'option',
     ]
 
-    while (current && current !== document.body) {
+    const body = element.ownerDocument?.body
+    while (current && current !== body) {
       const tagName = current.tagName.toLowerCase()
       if (paragraphElements.includes(tagName)) {
         return current
@@ -241,7 +243,7 @@ export class TextExtractor {
 
     // Create a temporary element to parse HTML
     const tempDiv = document.createElement('div')
-    tempDiv.innerHTML = htmlContent
+    tempDiv.innerHTML = trustedHTML(htmlContent)
 
     // Get text content but preserve important inline tags
     return this.getTextWithInlineTags(tempDiv)
@@ -366,8 +368,9 @@ export class TextExtractor {
     // Generate path-based identifier
     const path = []
     let current = element
+    const body = element.ownerDocument?.body
 
-    while (current && current !== document.body) {
+    while (current && current !== body) {
       const tagName = current.tagName.toLowerCase()
       const siblings = Array.from(current.parentElement?.children || []).filter(
         el => el.tagName.toLowerCase() === tagName,
@@ -410,9 +413,21 @@ export class TextExtractor {
   /**
    * Create tree walker
    */
-  createOptimizedWalker(rootElement: HTMLElement, excludeSelectors: string[]) {
-    return document.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT, {
+  createOptimizedWalker(
+    rootElement: HTMLElement,
+    excludeSelectors: string[],
+    scopeFilter?: (parent: HTMLElement) => boolean,
+  ) {
+    const doc = rootElement.ownerDocument ?? document
+    return doc.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
+        const parent = (node as Text).parentElement
+        if (!parent) {
+          return NodeFilter.FILTER_REJECT
+        }
+        if (scopeFilter && !scopeFilter(parent)) {
+          return NodeFilter.FILTER_REJECT
+        }
         return this.isTranslatableTextNode(
           node as HTMLElement,
           excludeSelectors,
@@ -431,6 +446,11 @@ export class TextExtractor {
     excludeSelectors = this.excludeSelectors,
   ) {
     if (!node || !node.parentElement) {
+      return false
+    }
+
+    // 检查是否在脚本生成的双语/加载节点中
+    if (node.parentElement.closest(`[${GENERATED_ATTR}]`)) {
       return false
     }
 

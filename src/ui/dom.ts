@@ -1,3 +1,5 @@
+import { trustedHTML } from '../utils/trustedHtml'
+
 type Child = Node | string | number | null | undefined | false | Child[]
 
 type Attrs = Record<string, any>
@@ -76,7 +78,7 @@ export function clear(el: Node): void {
  */
 export function svgFromString(markup: string): SVGElement {
   const tpl = document.createElement('template')
-  tpl.innerHTML = markup
+  tpl.innerHTML = trustedHTML(markup)
   return tpl.content.firstElementChild as SVGElement
 }
 

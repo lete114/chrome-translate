@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@web-content-scope/core':
+        specifier: 1.0.0-draft.3
+        version: 1.0.0-draft.3
       tinydateformat2:
         specifier: ^1.0.0
         version: 1.0.0
@@ -656,6 +659,9 @@ packages:
 
   '@vue/shared@3.5.19':
     resolution: {integrity: sha512-IhXCOn08wgKrLQxRFKKlSacWg4Goi1BolrdEeLYn6tgHjJNXVrWJ5nzoxZqNwl5p88aLlQ8LOaoMa3AYvaKJ/Q==}
+
+  '@web-content-scope/core@1.0.0-draft.3':
+    resolution: {integrity: sha512-vAXWdlYFxcXBkk2lOSYqS7S0MQ+2JmHS71usbTBebwQXP4OSaeBHxoRYtV36/HvIgsfVx75UXN/Okw7PwUK7tg==}
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -2661,6 +2667,8 @@ snapshots:
 
   '@vue/shared@3.5.19': {}
 
+  '@web-content-scope/core@1.0.0-draft.3': {}
+
   acorn-jsx@5.3.2(acorn@8.15.0):
     dependencies:
       acorn: 8.15.0
@@ -3418,7 +3426,7 @@ snapshots:
 
   magic-string@0.30.21:
     dependencies:
-      '@jridgewell/sourcemap-codec': 1.5.5
+      '@jridgewell/sourcemap-codec': 1.6.0
 
   magic-string@1.5.0:
     dependencies:

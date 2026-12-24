@@ -161,6 +161,38 @@ describe('ui interactions', () => {
     expect(q('.ct-backdrop').classList.contains('hidden')).toBe(true)
   })
 
+  it('switches translate internal tabs via click and keyboard', async () => {
+    const { controller, q, qa } = await setup()
+    controller.state.settingsOpen = true
+    controller.setTab('translate')
+    await wait(20)
+
+    const subtabs = qa<HTMLButtonElement>('.ct-subtab')
+    expect(subtabs).toHaveLength(4)
+    expect(controller.state.translateSubTab).toBe('basic')
+    expect(q('#ct-subpanel-basic').classList.contains('hidden')).toBe(false)
+    expect(q('#ct-subpanel-bilingual').classList.contains('hidden')).toBe(true)
+    expect(q('#ct-subpanel-scope').classList.contains('hidden')).toBe(true)
+    expect(q('#ct-subpanel-provider').classList.contains('hidden')).toBe(true)
+
+    q('#ct-subtab-provider').click()
+    await wait(20)
+    expect(controller.state.translateSubTab).toBe('provider')
+    expect(q('#ct-subpanel-provider').classList.contains('hidden')).toBe(false)
+    expect(q('#ct-subpanel-basic').classList.contains('hidden')).toBe(true)
+    expect(q('#ct-subtab-provider').getAttribute('aria-selected')).toBe('true')
+    expect(q('#ct-subtab-provider').tabIndex).toBe(0)
+    expect(q('#ct-subtab-basic').tabIndex).toBe(-1)
+
+    q('#ct-subtab-provider').focus()
+    q('#ct-subtab-provider').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(controller.state.translateSubTab).toBe('basic')
+    expect(q('#ct-subtab-basic').getAttribute('aria-selected')).toBe('true')
+    q('#ct-subtab-basic').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+    expect(controller.state.translateSubTab).toBe('provider')
+    expect(q('#ct-subtab-provider').getAttribute('aria-selected')).toBe('true')
+  })
+
   it('switches theme and interface language from General settings and persists config', async () => {
     const { mounted, controller, q } = await setup()
     controller.state.settingsOpen = true
@@ -199,7 +231,7 @@ describe('ui interactions', () => {
     expect(q('.ct-panel-translate [data-val="bilingual"]').textContent).toBe('双语')
     expect(q('.ct-panel-translate [data-val="replace"]').textContent).toBe('替换')
     expect(q('.ct-panel-translate [data-val="chrome"]').textContent).toBe('Chrome 内置 AI')
-    expect(q('.ct-panel-translate [data-val="openai"]').textContent).toBe('OpenAI API')
+    expect(q('.ct-panel-translate [data-val="openai"]').textContent).toBe('OpenAI Responses API')
 
     // Unknown configured language codes also fall back to localized display names
     controller.state.config.language.to = 'en-US'
@@ -224,6 +256,9 @@ describe('ui interactions', () => {
 
   it('switches bilingual style presets, custom CSS, preview and visibility', async () => {
     const { controller, q, qa } = await setup()
+    controller.state.settingsOpen = true
+    controller.setTranslateSubTab('bilingual')
+    await wait(20)
     const { instance } = makeFakeRenderer(controller)
     ;(instance as any).setBilingualStyle = vi.fn()
 
@@ -251,11 +286,13 @@ describe('ui interactions', () => {
     expect(controller.state.config.bilingualCustomCss).toBe('color: #123456;\nborder-left-color: #7c3aed;')
     expect((instance as any).setBilingualStyle).toHaveBeenLastCalledWith('custom', 'color: #123456;\nborder-left-color: #7c3aed;')
     expect((gmStore.get('ct-config') as any).bilingualCustomCss).toBe('color: #123456;\nborder-left-color: #7c3aed;')
+    await waitFor(() => getComputedStyle(q('.ct-bilingual-preview-translation')).color === 'rgb(18, 52, 86)')
     expect(getComputedStyle(q('.ct-bilingual-preview-translation')).color).toBe('rgb(18, 52, 86)')
     expect(getComputedStyle(q('.ct-bilingual-preview-translation')).borderLeftColor).toBe('rgb(124, 58, 237)')
 
     // Clearing and selecting custom again restores the default declaration block.
     changeValue(textarea, 'color: red;', 'input')
+    await waitFor(() => getComputedStyle(q('.ct-bilingual-preview-translation')).color === 'rgb(255, 0, 0)')
     expect(getComputedStyle(q('.ct-bilingual-preview-translation')).color).toBe('rgb(255, 0, 0)')
     changeValue(textarea, '', 'input')
     expect(controller.state.config.bilingualCustomCss).toBe('')
@@ -264,6 +301,7 @@ describe('ui interactions', () => {
     styleBtns[4].click()
     expect(textarea.value).toBe('color: #5b6470;\nborder-left-color: #7c3aed;')
     expect(controller.state.config.bilingualCustomCss).toBe('color: #5b6470;\nborder-left-color: #7c3aed;')
+    await waitFor(() => getComputedStyle(q('.ct-bilingual-preview-translation')).color === 'rgb(91, 100, 112)')
     expect(getComputedStyle(q('.ct-bilingual-preview-translation')).color).toBe('rgb(91, 100, 112)')
 
     controller.setDisplayMode('replace')
@@ -339,6 +377,9 @@ describe('ui interactions', () => {
 
   it('handles provider, OpenAI fields, API key visibility and model fetch', async () => {
     const { controller, q, qa } = await setup({ provider: 'chrome' })
+    controller.state.settingsOpen = true
+    controller.setTranslateSubTab('provider')
+    await wait(20)
     const providerBtns = qa<HTMLButtonElement>('.ct-provider-card ~ * [data-val]').length ? [] : qa<HTMLButtonElement>('.ct-row [data-val="openai"]')
     providerBtns[0].click()
     expect(controller.state.config.provider).toBe('openai')
@@ -375,6 +416,7 @@ describe('ui interactions', () => {
   it('applies a translucent blurred header only while settings content is scrolled', async () => {
     const { controller, q } = await setup()
     controller.state.settingsOpen = true
+    controller.setTranslateSubTab('provider')
     controller.notify()
     await wait(30)
 
@@ -775,7 +817,7 @@ describe('ui interactions', () => {
     expect(controller.state.selection.loading).toBe(true)
     expect(q('.ct-popover').classList.contains('hidden')).toBe(false)
     expect(q('.ct-popover-body .ct-skeleton')).not.toBeNull()
-    expect(q('.ct-popover-foot').textContent).toContain('OpenAI · gpt-4o-mini')
+    expect(q('.ct-popover-foot').textContent).toContain('OpenAI Responses API · gpt-4o-mini')
     expect(q('.ct-popover-foot').textContent).toContain('Cached')
 
     resolveTranslate('你好，世界')
@@ -845,6 +887,7 @@ describe('ui interactions', () => {
     expect(controller.state.ball.translated).toBe(true)
     expect(ball.dataset.state).toBe('translated')
     expect(main.getAttribute('aria-label')).toBe('Restore original')
+    expect(q('.ct-fab-main svg')?.classList.contains('ct-icon-check')).toBe(true)
 
     controller.state.ball.busy = true
     controller.notify()
@@ -859,6 +902,7 @@ describe('ui interactions', () => {
     await wait(20)
     expect(ball.dataset.state).toBe('translated')
     expect(main.getAttribute('aria-busy')).toBe('false')
+    expect(q('.ct-fab-main svg')?.classList.contains('ct-icon-check')).toBe(true)
 
     main.click()
     expect(fake.stop).toHaveBeenCalledTimes(1)
@@ -889,19 +933,23 @@ describe('ui interactions', () => {
     expect(ball.style.top).toBe('29%')
     expect((gmStore.get('ct-config') as any).side).toBe('left')
 
-    // Hover expands vertically on the left side, main stays above settings
+    // Hover expands vertically on the left side, main stays above scope above settings
     await moveMouse(20, 206)
     await wait(260)
+    const scope = q<HTMLButtonElement>('.ct-fab-scope')
     expect(getComputedStyle(ball).width).toBe('40px')
-    expect(getComputedStyle(ball).height).toBe('79px')
+    expect(getComputedStyle(ball).height).toBe('109px')
     expect(getComputedStyle(settings).opacity).toBe('1')
+    expect(getComputedStyle(scope).opacity).toBe('1')
     const ballRect = ball.getBoundingClientRect()
     const mainRect = main.getBoundingClientRect()
     const settingsRect = settings.getBoundingClientRect()
+    const scopeRect = scope.getBoundingClientRect()
     expect(ballRect.left).toBeCloseTo(0, 0)
     expect(mainRect.top).toBeGreaterThanOrEqual(ballRect.top)
-    expect(settingsRect.bottom).toBeLessThanOrEqual(ballRect.bottom)
-    expect(mainRect.bottom).toBeLessThanOrEqual(settingsRect.top)
+    expect(scopeRect.bottom).toBeLessThanOrEqual(ballRect.bottom)
+    expect(mainRect.bottom).toBeLessThanOrEqual(scopeRect.top)
+    expect(scopeRect.bottom).toBeLessThanOrEqual(settingsRect.top)
   })
 
   it('keeps the capsule collapsed after drag release until the next pointer move', async () => {
@@ -927,12 +975,23 @@ describe('ui interactions', () => {
     // Pointer still sits over the docked ball, but hover is suppressed until it moves.
     expect(getComputedStyle(ball).height).toBe('40px')
     expect(getComputedStyle(settings).opacity).toBe('0')
+    expect(getComputedStyle(q('.ct-fab-scope')).opacity).toBe('0')
 
     await moveMouse(880, 400)
     await wait(260)
     expect(ball.dataset.hoverSuppressed).toBeUndefined()
-    expect(getComputedStyle(ball).height).toBe('79px')
+    expect(getComputedStyle(ball).height).toBe('109px')
     expect(getComputedStyle(settings).opacity).toBe('1')
+    expect(getComputedStyle(q('.ct-fab-scope')).opacity).toBe('1')
+  })
+
+  it('opens the scope inspector from the floating ball quick action', async () => {
+    await page.viewport(900, 640)
+    const { controller, q } = await setup()
+    const spy = vi.spyOn(controller, 'toggleAreaMode').mockImplementation(() => {})
+    q<HTMLButtonElement>('.ct-fab-scope').click()
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(q('.ct-fab-scope').getAttribute('aria-label')).toBe('Select areas')
   })
 
   it('opens settings and toggles translation with real pointer clicks', async () => {
@@ -991,13 +1050,17 @@ describe('ui interactions', () => {
 
     await moveMouse(880, 583)
     await wait(260)
-    expect(getComputedStyle(ball).height).toBe('79px')
+    const scope = q<HTMLButtonElement>('.ct-fab-scope')
+    expect(getComputedStyle(ball).height).toBe('109px')
     expect(getComputedStyle(settings).opacity).toBe('1')
+    expect(getComputedStyle(scope).opacity).toBe('1')
     const expandedRect = ball.getBoundingClientRect()
     expect(expandedRect.bottom).toBeCloseTo(baseRect.bottom, 0)
     const mainRect = main.getBoundingClientRect()
     const settingsRect = settings.getBoundingClientRect()
-    expect(settingsRect.bottom).toBeLessThanOrEqual(mainRect.top)
+    const scopeRect = scope.getBoundingClientRect()
+    expect(settingsRect.bottom).toBeLessThanOrEqual(scopeRect.top)
+    expect(scopeRect.bottom).toBeLessThanOrEqual(mainRect.top)
     expect(mainRect.bottom).toBeLessThanOrEqual(expandedRect.bottom)
   })
 
