@@ -9,6 +9,7 @@ import { getPageStyleText } from '../ui/injected'
 import { BILINGUAL_CONTAINER, BILINGUAL_LOADING, BILINGUAL_PARAGRAPH, DOM_SELECTORS, GENERATED_ATTR, ORIGINAL_ATTR, PAGE_STYLE_ID, TRANSLATE_ATTR } from '../utils/constant'
 import { logger } from '../utils/logger'
 import { applySpaces, debounce, isExcludedElement } from '../utils/public'
+import { trustedHTML } from '../utils/trustedHtml'
 import { getElementRoot } from './wcs/elementContext'
 import { isElementInScope } from './wcs/translationScope'
 
@@ -179,7 +180,7 @@ export class Renderer {
     this.translateContainers.forEach((el) => {
       const original = el.getAttribute(ORIGINAL_ATTR)
       if (original) {
-        el.innerHTML = original
+        el.innerHTML = trustedHTML(original)
         el.removeAttribute(ORIGINAL_ATTR)
       }
       el.classList.remove(BILINGUAL_CONTAINER)
@@ -353,7 +354,7 @@ export class Renderer {
       container.querySelectorAll(`[${GENERATED_ATTR}]`).forEach(el => el.remove())
       const original = container.getAttribute(ORIGINAL_ATTR)
       if (original !== null) {
-        container.innerHTML = original
+        container.innerHTML = trustedHTML(original)
         container.removeAttribute(ORIGINAL_ATTR)
       }
       container.classList.remove(BILINGUAL_CONTAINER)
@@ -820,7 +821,7 @@ export class Renderer {
 
     const doc = node.parent.ownerDocument ?? document
     const el = doc.createElement('div')
-    el.innerHTML = textParagraph.translate
+    el.innerHTML = trustedHTML(textParagraph.translate)
     while (el.firstChild) {
       wrap.appendChild(el.firstChild)
     }
@@ -843,7 +844,7 @@ export class Renderer {
     const container = textParagraph.container
     const doc = container.ownerDocument ?? document
     const el = doc.createElement('div')
-    el.innerHTML = textParagraph.translate
+    el.innerHTML = trustedHTML(textParagraph.translate)
 
     while (el.firstChild) {
       wrap.appendChild(el.firstChild)
@@ -859,7 +860,7 @@ export class Renderer {
     }
 
     if (textParagraph.translate) {
-      container.innerHTML = textParagraph.translate
+      container.innerHTML = trustedHTML(textParagraph.translate)
     }
     else {
       for (const info of textParagraph.textNodes) {

@@ -6,6 +6,7 @@
 import type { TTextFlags } from '../utils/public'
 import { BILINGUAL_PARAGRAPH, DOM_SELECTORS, GENERATED_ATTR, PREFIX } from '../utils/constant'
 import { checkStartEndSpaces, hasSignificantText } from '../utils/public'
+import { trustedHTML } from '../utils/trustedHtml'
 
 export interface ITextNodeInfo {
   id: string
@@ -242,7 +243,7 @@ export class TextExtractor {
 
     // Create a temporary element to parse HTML
     const tempDiv = document.createElement('div')
-    tempDiv.innerHTML = htmlContent
+    tempDiv.innerHTML = trustedHTML(htmlContent)
 
     // Get text content but preserve important inline tags
     return this.getTextWithInlineTags(tempDiv)
